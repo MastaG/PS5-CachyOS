@@ -47,7 +47,7 @@ Everything upstream's image has is still in this one (Gaming Mode, HDR, FreeSync
 | | Upstream ([abrocoma/PS5-CachyOS](https://github.com/abrocoma/PS5-CachyOS)) | This fork |
 |---|---|---|
 | **File system** | ext4 | **btrfs** with CachyOS's subvolumes (`@`, `@home`, `@root`, `@srv`, `@cache`, `@log`, `@tmp`), zstd compression, **snapper** snapshots before and after every pacman run, btrfs Assistant |
-| **Kernel** | 7.3.5-pc8fe3 | **7.3.5-pc8fe-bc2**: upstream's kernel (1440p above 60 Hz on the Slim, CPU frequency driver: `patches/0017`, `0018`) plus the GFX1013 **amdgpu/KFD fixes** of linux-cachyos-bc250 (`patches/0008`-`0016`), which make GPU compute reliable: [KytyPS5-Native](#8-emulators) and [AI/LLM work](#9-ai-and-gpu-compute) (llama.cpp, ComfyUI, ROCm). The image still has `7.3.5-pc8fe-bc1`; **Update PS5 CachyOS** installs bc2. |
+| **Kernel** | 7.3.5-pc8fe3 | **7.3.5-pc8fe-bc2**: upstream's kernel (1440p above 60 Hz on the Slim, CPU frequency driver: `patches/0017`, `0018`) plus the GFX1013 **amdgpu/KFD fixes** of linux-cachyos-bc250 (`patches/0008`-`0016`), which make GPU compute reliable: [KytyPS5-Native](#8-emulators) and [AI/LLM work](#9-ai-and-gpu-compute) (llama.cpp, ComfyUI, ROCm). The image has it. |
 | **Kernel command line** | | the BC-250's compute settings (`ttm.pages_limit`, `amdgpu.sched_policy=2`, `cwsr_enable=0`, `vm_update_mode=0`, `bc250_gfx_eop_events=2`) and zswap |
 | **Mesa** | Arch's | the BC-250 Mesa from `[bc250-cachyos]`: built for Zen 2, GFX1013 compute queue fix, FSR 4 support. Mesh shaders (DirectMesh) stay off on the PS5: they hang the PS5 Pro's GPU in Vulkan CTS |
 | **Swap** | zram | a swap file in its own subvolume (32 GB on a 128 GB+ drive) with zswap in front |
@@ -77,19 +77,19 @@ Linux runs entirely from an external SSD. Nothing is installed on the PS5's inte
 > [!CAUTION]
 > Flashing **erases the whole SSD**.
 
-**Download** `ps5-cachyos-7.3.5-pc8fe-bc1-btrfs-20261121.img.xz` (3 GB) from the [latest release](https://github.com/MastaG/PS5-CachyOS/releases/latest). It's upstream's image (every fix of this guide: no black screens at 1080p/1440p, up to 144 Hz, FreeSync, desktop HDR, SteamOS-style Gaming Mode, Wi-Fi, DualSense reconnect, one-click updater) on btrfs, with this fork's kernel, Mesa and extras.
+**Download** `ps5-cachyos-7.3.5-pc8fe-bc2-btrfs-20261206.img.xz` (2.1 GB) from the [latest release](https://github.com/MastaG/PS5-CachyOS/releases/latest). It's upstream's image (every fix of this guide: no black screens at 1080p/1440p, up to 144 Hz, FreeSync, desktop HDR, SteamOS-style Gaming Mode, Wi-Fi, DualSense reconnect, one-click updater) on btrfs, with this fork's kernel, Mesa and extras.
 
 ```sh
-wget https://github.com/MastaG/PS5-CachyOS/releases/download/image-2026-11-21/ps5-cachyos-7.3.5-pc8fe-bc1-btrfs-20261121.img.xz
-wget https://github.com/MastaG/PS5-CachyOS/releases/download/image-2026-11-21/ps5-cachyos-7.3.5-pc8fe-bc1-btrfs-20261121.img.xz.sha256
-sha256sum -c ps5-cachyos-7.3.5-pc8fe-bc1-btrfs-20261121.img.xz.sha256     # must say OK
+wget https://github.com/MastaG/PS5-CachyOS/releases/download/image-2026-12-06/ps5-cachyos-7.3.5-pc8fe-bc2-btrfs-20261206.img.xz
+wget https://github.com/MastaG/PS5-CachyOS/releases/download/image-2026-12-06/ps5-cachyos-7.3.5-pc8fe-bc2-btrfs-20261206.img.xz.sha256
+sha256sum -c ps5-cachyos-7.3.5-pc8fe-bc2-btrfs-20261206.img.xz.sha256     # must say OK
 ```
 
 **Flash it:**
 - **Windows / macOS:** extract the `.img.xz` to get the `.img` (Windows: [7-Zip](https://www.7-zip.org/); macOS: double-click it), then flash it with [balenaEtcher](https://etcher.balena.io/).
 - **Linux:** find the SSD with `lsblk` and write to the **whole disk** (`/dev/sdX`, not `/dev/sdX1`):
   ```sh
-  xzcat ps5-cachyos-7.3.5-pc8fe-bc1-btrfs-20261121.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+  xzcat ps5-cachyos-7.3.5-pc8fe-bc2-btrfs-20261206.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
   ```
 
 ## 2. Boot into Linux

@@ -153,7 +153,8 @@ arch-chroot "$N" /bin/bash -euo pipefail -c '
 	systemctl disable ps5boost.service 2>/dev/null || true
 	depmod -a '"$KVER"'
 	mkinitcpio -k '"$KVER"' -g /boot/efi/initrd.img
-	pacman -Scc --noconfirm >/dev/null
+	# (not pacman -Scc --noconfirm: its "remove ALL files from cache?" defaults to No, which left ~580 MB of packages in @cache)
+	rm -rf /var/cache/pacman/pkg/*
 '
 # The base image starts without a machine ID and without pacman sockets; keep it that way.
 : > "$N/etc/machine-id"
@@ -166,6 +167,10 @@ btrfs subvolume list "$N" | sed 's/^/  /'
 ls -la "$N/boot/efi"; df -h "$N" | tail -1
 # Free blocks still hold what the build deleted (old packages, the pacman cache): discard them so the
 # image file gets holes there, which compress to nothing (GitHub release files must stay under 2 GiB).
+# fstrim alone left ~0.9 GB of deleted data in btrfs's allocated chunks (2026-12-06: 2.68 GB instead of ~2 GB):
+# fill the free space with zeros first (the build mount does not compress), then trim.
+dd if=/dev/zero of="$N/.zerofill" bs=4M status=none 2>/dev/null || true
+sync; rm -f "$N/.zerofill"; sync
 fstrim -v "$N"
 fstrim -v "$N/boot/efi" || true
 echo "KVER=$KVER" > /w/out.env

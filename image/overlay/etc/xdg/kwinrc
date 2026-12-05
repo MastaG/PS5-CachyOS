@@ -1,0 +1,4 @@
+# PS5-CachyOS: the on-screen keyboard (lock screen keyboard button, touch text fields) is Plasma's.
+# Without an input method set, the lock screen's keyboard button does nothing.
+[Wayland]
+InputMethod=/usr/share/applications/org.kde.plasma.keyboard.desktop

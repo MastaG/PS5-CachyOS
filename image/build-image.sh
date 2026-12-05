@@ -8,8 +8,8 @@
 # Defaults: the base image of BASE_TAG (downloaded), the kernel in kernel/. Output in out/.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-BASE_TAG=${BASE_TAG:-image-2026-11-20}
-BASE_NAME=${BASE_NAME:-ps5-cachyos-7.3.5-pc8fe.img.xz}
+BASE_TAG=${BASE_TAG:-image-2026-11-26}
+BASE_NAME=${BASE_NAME:-ps5-cachyos-7.3.5-pc8fe3.img.xz}
 WORK=${WORK:-$ROOT/work}
 OUT=${OUT:-$ROOT/out}
 BASE= KERNEL=
