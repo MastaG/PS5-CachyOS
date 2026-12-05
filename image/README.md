@@ -21,6 +21,8 @@ models, but this image has not been run on a launch or Slim PS5.
 | **Boost** | Off by default. `sudo ps5-boost on` builds `ps5_control` from [ps5-linux-tools](https://github.com/ps5-linux/ps5-linux-tools) and keeps boost on after a reboot; `sudo ps5-boost off` undoes it. |
 | **Steam in the desktop** | Starts with the desktop (`/etc/xdg/autostart/steam.desktop`, `steam -silent -steamdeck`, as on the BC-250). Gaming Mode starts its own Steam. |
 | **Boot session** | Every boot starts in Gaming Mode, as on SteamOS (`~/.config/ps5-boot-session` = `gamescope`, applied by `ps5-boot-session.service`). Switch to Desktop works as before until the next restart. To boot into the desktop instead, put `plasma` in that file; delete it to start in the mode used last (upstream's behaviour). |
+| **IPv6 over Ethernet** | `/etc/udev/rules.d/80-ps5-eth-allmulticast.rules`: the Ethernet driver (`mts`) drops IPv6 multicast, so without it the port gets no IPv6 address (no router advertisements) and other hosts cannot find it (neighbour discovery). The rule turns on allmulticast on that port. |
+| **Steam update check** | `/usr/bin/steamos-polkit-helpers/steamos-update`, the path Steam's update check calls (SteamOS's `jupiter-hw-support` has it): answers "no update" (exit 7) instead of the missing file's "An error occurred". |
 | **Internal M.2** | `sudo ps5-install-m2` (below). |
 | **Tools** | git, rsync, unzip, compsize (`ps5-boost` and `ps5-install-m2` install gcc when they need it). The `steam` user is in the `render` group (GPU compute through `/dev/kfd`). |
 | **Updates** | `ps5-update`, `update.sh`, `update-kernel.sh`, `update-extras.sh` and `quiet-fan.sh` use this fork. `update-extras.sh` keeps the Steam user unit when it installs a newer Gaming Mode launcher. |

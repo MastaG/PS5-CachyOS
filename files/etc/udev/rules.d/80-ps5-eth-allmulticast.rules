@@ -1,0 +1,4 @@
+# PS5-CachyOS: the PS5 Ethernet driver (mts) drops IPv6 multicast (router advertisements,
+# neighbour discovery), so the port gets no IPv6 address and other hosts cannot reach it over
+# IPv6. Accepting all multicast fixes it.
+ACTION=="add", SUBSYSTEM=="net", DRIVERS=="mts", RUN+="/usr/bin/ip link set dev %k allmulticast on"

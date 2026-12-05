@@ -59,6 +59,8 @@ Everything upstream's image has is still in this one (Gaming Mode, HDR, FreeSync
 | **Fan** | quiet curve | a smoother curve: upstream's is so quiet up to 65 °C (PWM 5-31) that under load the fan jumps from nearly silent to loud every few seconds; this one starts higher (PWM 40 at 50 °C) and rises evenly |
 | **Internal M.2** | | `sudo ps5-install-m2` |
 | **Loader** | soniciso1's releases | the same loader built from his main branch with [PR #31](https://github.com/soniciso1/ps5-linux-loader/pull/31) (PS5 Pro pairing export), until he releases it ([the loader](#the-loader)) |
+| **Network** | Ethernet without IPv6 (the `mts` driver drops the router's IPv6 announcements) | **IPv6 over Ethernet**: a udev rule lets the port accept all multicast |
+| **Steam update check** | "An error occurred" (Steam calls SteamOS's update helper, which the image lacks) | works: the helper is there and answers "no update" (update with pacman) |
 | **Other** | | NTP clock sync on, `steam` in the `render` group, git preinstalled (gcc is installed when boost or the M.2 installer needs it), updates from this fork |
 
 **PS5 Pro Bluetooth** (internal adapter, DualSense, pairings from PS5 OS) works in both: those fixes were made here and are part of upstream's image too. The full list of files the build changes: [image/README.md](image/README.md).
@@ -188,7 +190,7 @@ It updates, in order: the **PS5 kernel**, **fixes**, the **Gaming Mode and Steam
 <summary>Single steps and what they change</summary>
 
 - **Kernel only:** `curl -fsSL https://raw.githubusercontent.com/MastaG/PS5-CachyOS/main/scripts/update-kernel.sh | sudo sh`. Replaces `/boot/efi/bzImage` + `initrd.img` (old ones kept as `.bak`) and the modules, incl. the Wi-Fi driver. FreeSync and 1080p 144 Hz also need `hdmi.vrr=1 hdmi.extended_tmds=1` in `cmdline.txt`. Booting from USB with root on an M.2 drive works too.
-- **Gaming Mode and Steam extras only:** `curl -fsSL https://raw.githubusercontent.com/MastaG/PS5-CachyOS/main/scripts/update-extras.sh | sudo sh`. Stops Steam from "updating" on every switch between Gaming Mode and the desktop, adds the performance overlay, makes shader pre-caching use all 16 threads, lets you pick the refresh rate in Steam's own display settings, turns on HDR in Gaming Mode (PS5 Fat), and adds the **12-bit Colour** icon. Changed files are kept as `.bak-extras`; a launcher you edited yourself is left alone (`--force` replaces it).
+- **Gaming Mode and Steam extras only:** `curl -fsSL https://raw.githubusercontent.com/MastaG/PS5-CachyOS/main/scripts/update-extras.sh | sudo sh`. Stops Steam from "updating" on every switch between Gaming Mode and the desktop, adds the performance overlay, makes shader pre-caching use all 16 threads, lets you pick the refresh rate in Steam's own display settings, turns on HDR in Gaming Mode (PS5 Fat), adds the **12-bit Colour** icon, fixes Steam's update check ("An error occurred") and turns on IPv6 over Ethernet. Changed files are kept as `.bak-extras`; a launcher you edited yourself is left alone (`--force` replaces it).
 - **Kernel headers** (to build extra drivers with DKMS, e.g. `xone` for the Xbox Wireless Adapter): `curl -fsSL https://raw.githubusercontent.com/MastaG/PS5-CachyOS/main/scripts/update-kernel.sh | sudo sh -s -- --headers`. Puts the build files at `/usr/lib/modules/<kernel>/build` and builds your DKMS drivers. Later kernel updates install new headers by themselves.
 - **Undo** each one: the same line with `| sudo sh -s -- --rollback` at the end.
 </details>

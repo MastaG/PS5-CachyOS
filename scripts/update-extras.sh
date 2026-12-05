@@ -21,6 +21,9 @@
 #     loader that exports them.
 #   - PS5 Pro internal Bluetooth services (needs kernel 7.3.5-pc8fe or newer).
 #   - "Gaming Mode" / "Desktop" picture instead of console text while switching modes.
+#   - Steam's update check works again (no more "An error occurred"): the OS update helper at
+#     the path Steam calls, answering "no update".
+#   - IPv6 over Ethernet (the PS5 Ethernet driver dropped the router's IPv6 announcements).
 # Needs the SteamOS-style Gaming Mode of the 2026-11-10 image or newer. The Gaming Mode launcher
 # /usr/bin/gamescope-session-ps5 is replaced only if it's a known image version (or with --force);
 # the old one is kept as .bak-extras for --rollback.
@@ -47,6 +50,8 @@ BTCONF=/etc/bluetooth/main.conf
 VIOLA_FILES="etc/udev/rules.d/50-viola-bt-power.rules etc/modprobe.d/viola-btusb.conf
  usr/local/sbin/ps5-viola-bt-reset etc/systemd/system/ps5-viola-bt-reset.service
  usr/local/sbin/ps5-viola-bt-revive etc/systemd/system/ps5-viola-bt-revive.service"
+STEAMOS_UPDATE=usr/bin/steamos-polkit-helpers/steamos-update
+ALLMULTI_RULE=etc/udev/rules.d/80-ps5-eth-allmulticast.rules
 SPLASH_FILES="usr/local/bin/ps5-splash usr/local/share/ps5-splash/gaming.png usr/local/share/ps5-splash/desktop.png"
 SPLASH_HOOKED="/usr/local/bin/ps5-warm-desktop /usr/bin/steamos-session-select /etc/profile.d/ps5-tty-session.sh"
 SYNC=/usr/local/libexec/ps5-bt-sync
@@ -129,6 +134,9 @@ hook_tty() {
 }
 
 if [ "${1:-}" = "--rollback" ]; then
+	grep -qs 'PS5-CachyOS' "/$STEAMOS_UPDATE" && rm -f "/$STEAMOS_UPDATE" && echo "Steam update check helper removed."
+	grep -qs 'PS5-CachyOS' "/$ALLMULTI_RULE" && rm -f "/$ALLMULTI_RULE" && udevadm control --reload 2>/dev/null &&
+		echo "IPv6 multicast rule removed (active until the next restart)."
 	for f in $SPLASH_HOOKED; do
 		[ -f "$f.bak-extras" ] && grep -qs ps5-splash "$f" && mv "$f.bak-extras" "$f" && echo "Switch picture removed from $f."
 	done
@@ -479,6 +487,29 @@ if [ -x /usr/bin/python3 ] && python3 -c 'import PIL' 2>/dev/null; then
 else
 	echo "Switch pictures: skipped (python-pillow is missing)."
 fi
+# Steam's update check (also the client's) runs SteamOS's helper at this path; without it Steam
+# says "An error occurred". Ours answers "no update". A real one (jupiter-hw-support) is kept.
+if [ -e "/$STEAMOS_UPDATE" ] && ! grep -qs 'PS5-CachyOS' "/$STEAMOS_UPDATE"; then
+	echo "Steam update check: /$STEAMOS_UPDATE is already there (not ours), left as it is."
+elif get "$STEAMOS_UPDATE"; then
+	chmod 755 "/$STEAMOS_UPDATE"
+	echo "Steam update check: fixed (no more \"An error occurred\")."
+else
+	echo "Steam update check: couldn't download the helper (are you online?)."
+fi
+
+# IPv6 over Ethernet: the mts driver drops IPv6 multicast unless the port accepts all multicast.
+if get "$ALLMULTI_RULE"; then
+	udevadm control --reload 2>/dev/null || true
+	for n in /sys/class/net/*; do
+		[ "$(basename "$(readlink -f "$n/device/driver" 2>/dev/null)")" = mts ] &&
+			ip link set dev "$(basename "$n")" allmulticast on
+	done
+	echo "IPv6 over Ethernet: on (an address arrives with the router's next announcement, or after a restart)."
+else
+	echo "IPv6 over Ethernet: couldn't download the rule (are you online?)."
+fi
+
 sync
 
 echo
@@ -493,6 +524,7 @@ echo "  - 12-bit Colour icon on the desktop."
 echo "  - Faster DualSense reconnects, and controllers paired in PS5 OS also work in Linux"
 echo "    (with a loader that exports pairings; a device used in both should be paired in PS5 OS)."
 echo "  - A picture instead of text while switching between Gaming Mode and the desktop."
+echo "  - Steam's update check without \"An error occurred\", and IPv6 over Ethernet."
 echo "If KDE asks whether to trust an icon the first time you click it, choose 'Continue'."
 echo "Undo with:"
 echo "  curl -fsSL $URL | sudo sh -s -- --rollback"

@@ -1,0 +1,7 @@
+#!/bin/bash
+# PS5-CachyOS: Steam's OS update check (Settings -> System -> Check for updates, and the
+# client update check) runs this path, which SteamOS's jupiter-hw-support provides. Without it
+# Steam shows "An error occurred". This image has no SteamOS OTA (update with pacman), so the
+# answer is always "no update": exit 7. --supports-duplicate-detection: exit 0 (supported).
+for a in "$@"; do [ "$a" = --supports-duplicate-detection ] && exit 0; done
+exit 7
