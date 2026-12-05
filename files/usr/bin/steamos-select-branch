@@ -1,0 +1,13 @@
+#!/bin/bash
+# PS5-CachyOS: Steam asks for the OS branch (Settings -> System) and shows "An error occurred"
+# without this (CachyOS's gamescope-session-cachyos has the same script; this image has its own
+# session). One branch: the OS name; "stable" is accepted.
+os_name="$(grep '^NAME=' /etc/os-release 2>/dev/null | cut -d= -f2- | tr -d '"')"
+if [[ $# -eq 1 ]]; then
+  case "$1" in
+    -c|-l) echo "$os_name"; exit 0 ;;
+    stable) exit 0 ;;
+  esac
+fi
+echo "Usage: steamos-select-branch <stable|-c|-l>" 1>&2
+exit 1

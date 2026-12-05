@@ -50,7 +50,8 @@ BTCONF=/etc/bluetooth/main.conf
 VIOLA_FILES="etc/udev/rules.d/50-viola-bt-power.rules etc/modprobe.d/viola-btusb.conf
  usr/local/sbin/ps5-viola-bt-reset etc/systemd/system/ps5-viola-bt-reset.service
  usr/local/sbin/ps5-viola-bt-revive etc/systemd/system/ps5-viola-bt-revive.service"
-STEAMOS_UPDATE=usr/bin/steamos-polkit-helpers/steamos-update
+# Steam's update check runs these (SteamOS's jupiter-hw-support / CachyOS's gamescope-session-cachyos have them)
+STEAM_HELPERS="usr/bin/steamos-polkit-helpers/steamos-update usr/bin/steamos-polkit-helpers/jupiter-biosupdate usr/bin/steamos-select-branch"
 ALLMULTI_RULE=etc/udev/rules.d/80-ps5-eth-allmulticast.rules
 SPLASH_FILES="usr/local/bin/ps5-splash usr/local/share/ps5-splash/gaming.png usr/local/share/ps5-splash/desktop.png"
 SPLASH_HOOKED="/usr/local/bin/ps5-warm-desktop /usr/bin/steamos-session-select /etc/profile.d/ps5-tty-session.sh"
@@ -134,7 +135,9 @@ hook_tty() {
 }
 
 if [ "${1:-}" = "--rollback" ]; then
-	grep -qs 'PS5-CachyOS' "/$STEAMOS_UPDATE" && rm -f "/$STEAMOS_UPDATE" && echo "Steam update check helper removed."
+	for f in $STEAM_HELPERS; do
+		grep -qs 'PS5-CachyOS' "/$f" && rm -f "/$f" && echo "Steam update check helper /$f removed."
+	done
 	grep -qs 'PS5-CachyOS' "/$ALLMULTI_RULE" && rm -f "/$ALLMULTI_RULE" && udevadm control --reload 2>/dev/null &&
 		echo "IPv6 multicast rule removed (active until the next restart)."
 	for f in $SPLASH_HOOKED; do
@@ -487,16 +490,18 @@ if [ -x /usr/bin/python3 ] && python3 -c 'import PIL' 2>/dev/null; then
 else
 	echo "Switch pictures: skipped (python-pillow is missing)."
 fi
-# Steam's update check (also the client's) runs SteamOS's helper at this path; without it Steam
-# says "An error occurred". Ours answers "no update". A real one (jupiter-hw-support) is kept.
-if [ -e "/$STEAMOS_UPDATE" ] && ! grep -qs 'PS5-CachyOS' "/$STEAMOS_UPDATE"; then
-	echo "Steam update check: /$STEAMOS_UPDATE is already there (not ours), left as it is."
-elif get "$STEAMOS_UPDATE"; then
-	chmod 755 "/$STEAMOS_UPDATE"
-	echo "Steam update check: fixed (no more \"An error occurred\")."
-else
-	echo "Steam update check: couldn't download the helper (are you online?)."
-fi
+# Steam's update check runs SteamOS's helpers (OS update, Deck BIOS update, OS branch); a missing one
+# makes Steam say "An error occurred". Ours answer "no update" / the OS name. Real ones are kept.
+for f in $STEAM_HELPERS; do
+	if [ -e "/$f" ] && ! grep -qs 'PS5-CachyOS' "/$f"; then
+		echo "Steam update check: /$f is already there (not ours), left as it is."
+	elif get "$f"; then
+		chmod 755 "/$f"
+		echo "Steam update check: /$f installed."
+	else
+		echo "Steam update check: couldn't download /$f (are you online?)."
+	fi
+done
 
 # IPv6 over Ethernet: the mts driver drops IPv6 multicast unless the port accepts all multicast.
 if get "$ALLMULTI_RULE"; then

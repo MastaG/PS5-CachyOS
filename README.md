@@ -60,7 +60,7 @@ Everything upstream's image has is still in this one (Gaming Mode, HDR, FreeSync
 | **Internal M.2** | | `sudo ps5-install-m2` |
 | **Loader** | soniciso1's releases | the same loader built from his main branch with [PR #31](https://github.com/soniciso1/ps5-linux-loader/pull/31) (PS5 Pro pairing export), until he releases it ([the loader](#the-loader)) |
 | **Network** | Ethernet without IPv6 (the `mts` driver drops the router's IPv6 announcements) | **IPv6 over Ethernet**: a udev rule lets the port accept all multicast |
-| **Steam update check** | "An error occurred" (Steam calls SteamOS's update helper, which the image lacks) | works: the helper is there and answers "no update" (update with pacman) |
+| **Steam update check** | "An error occurred" (Steam calls SteamOS's update helper, which the image lacks) | works: the helpers Steam calls are there and answer "no update" (update with pacman) |
 | **Other** | | NTP clock sync on, `steam` in the `render` group, git preinstalled (gcc is installed when boost or the M.2 installer needs it), updates from this fork |
 
 **PS5 Pro Bluetooth** (internal adapter, DualSense, pairings from PS5 OS) works in both: those fixes were made here and are part of upstream's image too. The full list of files the build changes: [image/README.md](image/README.md).

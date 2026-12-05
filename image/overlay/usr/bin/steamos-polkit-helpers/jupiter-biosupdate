@@ -1,0 +1,5 @@
+#!/bin/bash
+# PS5-CachyOS: Steam's update check also checks for a Steam Deck BIOS update here
+# (jupiter-hw-support's path) and shows "An error occurred" without it. The PS5's firmware is
+# PS5 OS's: nothing to update from Linux.
+exit 0
