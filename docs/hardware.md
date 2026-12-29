@@ -69,7 +69,9 @@ The CPU speeds up and slows down with load like on a PC: `/sys/devices/system/cp
 
 ## VRAM
 
-The GPU gets only **512 MB of VRAM** by default, too little for high texture settings, so games keep swapping textures and stutter. Raise it in **PS5 Hardware Control → Memory → VRAM** to **4-6 GB**, then turn the PS5 fully off and boot Linux through the loader again (a warm restart doesn't change it). VRAM comes out of the 16 GB RAM: with 6 GB, Linux keeps about 8 GB. If swap fills up in long sessions, use 4 GB.
+The GPU gets only **512 MB of VRAM** by default, too little for high texture settings, so games keep swapping textures and stutter. Raise it to **4-6 GB** in **PS5 Hardware Control → Memory → VRAM** (the updater offers the app, key **h**), then turn the PS5 fully off and boot Linux through the loader again (a warm restart doesn't change it). VRAM comes out of the 16 GB RAM: with 6 GB, Linux keeps about 8 GB. If swap fills up in long sessions, use 4 GB.
+
+**Started from the M.2 without USB?** Set it in Linux Flasher's **M2** menu instead: PS5 Hardware Control can't change it there.
 
 ## Video
 

@@ -4,7 +4,7 @@
 
 ## Black screen
 
-The GPU sends DisplayPort to an internal DP→HDMI bridge, which loses sync if the link speed drops. The image locks the link at boot, so this mostly happens on first boot, after a resolution change or after replugging the cable. Try in order:
+The GPU sends DisplayPort to an internal DP→HDMI bridge, which loses sync if the link speed drops. The image locks the link at boot, and kernel 7.3.11-pc8fe9 has a fix from upstream for the black screen after the screen turns off or the resolution changes, so **run Update PS5 CachyOS** if you can. It can still happen on first boot or after replugging the cable. Try in order:
 
 1. **Switch TTYs** with a USB keyboard: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F2</kbd>, wait 3 seconds, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd>. Repeat once or twice.
 2. **Switch the TV input** away and back.
@@ -22,7 +22,7 @@ A few `CR` errors in dmesg at boot are normal.
 **"Waiting for device", then an emergency shell:**
 1. **Push the cable all the way in**, rear USB or front USB-C. A half-seated plug can drop to USB 2.0.
 2. **Unplug the drive and plug it back in while the boot waits.** Some drives get stuck at the handover to Linux.
-3. At the emergency shell: replug, wait 10 seconds, `mount /dev/sda1 /new_root`, then `exit`.
+3. At the emergency shell: replug, wait 10 seconds, `mount /dev/disk/by-label/cachyos /new_root`, then `exit`.
 
 **Slow drive?** `lsusb -t` should show `5000M` or `10000M` for the SSD. `480M` means USB 2.0: reseat the plug while Linux is off.
 
@@ -30,15 +30,15 @@ More USB settings: [cmdline.txt](advanced.md#boot-settings-cmdlinetxt).
 
 ## Games lag or stutter at high settings
 
-The GPU probably has too little video memory. See [VRAM](hardware.md#vram).
+Turn on [CPU boost](../README.md#7-extras-boost-fan-and-video) and raise the [VRAM](hardware.md#vram).
 
 ## Wi-Fi and Bluetooth
 
-- **Wi-Fi gone after a warm restart (kexec):** turn the PS5 **fully off** (not rest mode) and boot Linux again.
+- **Wi-Fi missing:** run **Update PS5 CachyOS** (over Ethernet), then turn the PS5 **fully off** (not rest mode) and start Linux again.
 - **Wi-Fi `unavailable`:** `nmcli radio wifi on`.
-- **PS5 Pro Bluetooth:** works with kernel 7.3.5-pc8fe or newer (the updater installs it, plus the Pro Bluetooth services). On older kernels the internal adapter disappears at boot ("wmt command timed out"); a USB Bluetooth dongle works meanwhile. After using the controller in PS5 OS, it sometimes connects on its second try (about 30 s).
 - **DualSense:** reconnects on its own. Speaker and headphone jack only work over USB, and don't plug in USB while it's connected over Bluetooth.
-- **Pairings from PS5 OS:** with a loader that exports them ([ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader) newer than v2.5), controllers paired in PS5 OS work in Linux without pairing again ([ps5-bt-sync](https://github.com/ps5-linux/ps5-linux-patches/tree/main/bluetooth), installed by the updater). A device paired in both uses the PS5 OS pairing: if a keyboard or headset stops connecting in Linux, remove it in PS5 OS (Settings → Accessories) and pair it again in Linux. Without such a loader, using a controller in PS5 OS breaks its Linux pairing, so pair it again.
+- **Controllers paired in PS5 OS** also work in Linux without pairing again when you start with `usbloader.elf`. If a keyboard or headset stops connecting in Linux, remove it in PS5 OS (Settings → Accessories) and pair it again in Linux.
+- **PS5 Pro:** after you used the controller in PS5 OS, it sometimes connects on its second try (about 30 s).
 
 ## Websites slow to start loading
 

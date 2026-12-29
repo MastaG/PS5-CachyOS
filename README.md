@@ -126,10 +126,14 @@ More: [display details](docs/hardware.md#display-modes).
 
 ## 7. Extras: boost, fan and video
 
+> [!TIP]
+> **Better performance in games: do these two first.**
+> 1. **Turn on CPU boost:** run **Update PS5 CachyOS** and press **b** at the end. All cores then run at up to 3.5 GHz. In our CS2 test that was up to about 110 fps, against 40-60 with lag without it.
+> 2. **Give the GPU more memory (VRAM):** the default is only 512 MB, so games stutter at high texture settings. Set **4-6 GB** ([how](docs/hardware.md#vram)).
+
 The updater offers these at the end, one key each: CPU **boost**, **Cloudflare DNS**, the **PS5 Hardware Control** app, the **bpfland** CPU scheduler (smoother when the CPU is fully loaded; to turn it off: `sudo systemctl disable --now bpfland`) and a set of **KDE apps**.
 
 - **Fan:** the image runs a quieter fan curve ([change it or go back](docs/hardware.md#fan)).
-- **VRAM:** games stutter at high settings? Give the GPU more memory ([how](docs/hardware.md#vram)).
 - **Video:** Firefox and Chrome decode video in hardware, but the PS5 has no AV1. Use the enhanced-h264ify extension for YouTube.
 
 ### Rest mode
@@ -157,7 +161,7 @@ Read the **[full guide](m2linux/)** first: Gen3 and Gen4 drives need different s
 ### Other problems
 
 - [Drive not found, or "waiting for device"](docs/troubleshooting.md#drive-not-found-at-boot)
-- [Games lag or stutter](docs/hardware.md#vram)
+- [Games lag or stutter](#7-extras-boost-fan-and-video): turn on CPU boost and raise the VRAM
 - [Wi-Fi, Bluetooth and DualSense](docs/troubleshooting.md#wi-fi-and-bluetooth)
 - [Websites slow to start loading](docs/troubleshooting.md#websites-slow-to-start-loading)
 
