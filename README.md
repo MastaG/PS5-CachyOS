@@ -16,7 +16,7 @@ Built on the official [ps5-linux](https://github.com/ps5-linux) image and kernel
 |---|---|
 | [**CachyOS image**](https://github.com/abrocoma/PS5-CachyOS/releases/latest) (`.img.xz`, 2 GB) | The system. Linux Flasher can download it for you |
 | [**usbloader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf) | The Linux loader: starts Linux from the USB drive, every time |
-| [**Linux_Flasher.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf) | Optional: writes the image to the drive on the PS5 itself, no PC needed |
+| [**Linux Flasher**](https://github.com/abrocoma/PS5-Linux-Flasher) (`Linux_Flasher.elf`) | Optional: writes the image to the drive on the PS5 itself, no PC needed |
 | [**m2loader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/m2loader.elf) | Only for [Linux on the M.2](#boot-from-the-m2-with-no-usb-m2linux) |
 
 The `.elf` files are PS5 payloads from our [PS5-Linux-Flasher](https://github.com/abrocoma/PS5-Linux-Flasher) repo. `usbloader.elf` is the official [ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader) with [one change](https://github.com/abrocoma/PS5-Linux-Flasher/tree/main/loader): it closes the PS5's drives cleanly, so the PS5 doesn't repair its storage after Linux.
