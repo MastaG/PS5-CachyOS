@@ -4,7 +4,7 @@
 
 ![Gaming Mode on the PS5: the Steam library in the SteamOS-style interface](images/gaming-mode.jpg)
 
-Built on the official [ps5-linux](https://github.com/ps5-linux) image and kernel patches, with our own fixes, updater and tools on top. Tested on a PS5 launch model (CFI-1016B) with firmware 13.60, a 1440p 144 Hz monitor and a 4K 60 Hz TV.
+Built on the official [ps5-linux](https://github.com/ps5-linux) image and kernel patches, with our own fixes, updater and tools on top.
 
 ## What you need
 
