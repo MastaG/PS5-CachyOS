@@ -33,7 +33,7 @@
 
 Linux runs entirely from an external SSD. Nothing is installed on the PS5's internal storage.
 
-**You need:** a jailbroken PS5 with the Linux loader ([ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader): its v2.5 release only supports firmware up to 7.61, so for 10.xx-13.60 use `ps5-linux-loader-badfe48.elf` from the [latest release](https://github.com/abrocoma/PS5-CachyOS/releases/latest)) and a USB 3 SSD.
+**You need:** a jailbroken PS5 with the Linux loader ([ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader), firmware 3.00-13.60; we recommend [usbloader.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf), the same loader, which also closes the PS5's drives cleanly so the PS5 doesn't repair its storage after Linux) and a USB 3 SSD.
 
 > [!TIP]
 > **No PC? Flash it from the PS5 itself** with [Linux Flasher](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest): a payload that downloads this image, writes it to the SSD and checks it. Then skip to [step 2](#2-boot-into-linux). With a PC, follow the steps below.
@@ -65,7 +65,7 @@ sha256sum -c ps5-cachyos-7.3.11-pc8fe7.img.xz.sha256     # must say OK
 
 1. **Turn on** (or restart) the PS5.
 2. **Run your exploit** (Y2JB, Relapse, etc.).
-3. **Load only the ps5-linux-loader payload.**
+3. **Load only the Linux loader** (`usbloader.elf`).
 4. The PS5 **goes into rest mode** by itself. Wait until the power light **stops pulsing and stays solid orange**.
 5. **Press the power button.** It boots into Linux.
 
@@ -211,9 +211,9 @@ In short:
 
 1. Get CachyOS onto the M.2 — [install-to-m2.sh](m2linux/install-to-m2.sh) (clones this system onto it), or you already have it there. **A full install erases the M.2, PS5 games included.** Gen4 drive that stays plugged in: format it in the PS5 settings first ([steps](m2linux/README.md#installing-to-the-m2)).
 2. On the PS5, load the [Linux Flasher](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest) and open the **M2 menu → Set up USB-less boot** (it installs the starter to the PS5's internal storage). You can set the GPU **VRAM** for this boot there too.
-3. Load [m2loader.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/m2loader.elf) with no USB — Linux boots from the M.2.
+3. Load [m2loader.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/m2loader.elf): Linux boots from the M.2. It ignores USB drives.
 
-Kernel updates: run **Update PS5 CachyOS** on the M.2 as usual; the starter picks up the new kernel by itself. A USB with the normal loader still works as a rescue path.
+Kernel updates: run **Update PS5 CachyOS** on the M.2 as usual; the starter picks up the new kernel by itself. A USB with `usbloader.elf` still works as a rescue path.
 
 ## 8. Troubleshooting
 
