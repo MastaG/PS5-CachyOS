@@ -7,17 +7,11 @@
 ## What you need
 
 - A **jailbroken PS5**, firmware 3.00-13.60
-- A **USB drive** or **NVMe drive** (it will be erased)
-- These files:
+- A **USB drive** (it will be erased)
+- The **[CachyOS image](https://github.com/abrocoma/PS5-CachyOS/releases/latest)** (`.img.xz`, 2 GB)
+- The **Linux loader**, [usbloader.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf): the official [ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader) with [one change](https://github.com/abrocoma/PS5-Linux-Flasher/tree/main/loader), so the PS5 doesn't repair its storage after Linux
 
-| File | What it's for |
-|---|---|
-| [**CachyOS image**](https://github.com/abrocoma/PS5-CachyOS/releases/latest) (`.img.xz`, 2 GB) | The system. Linux Flasher can download it for you |
-| [**usbloader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf) | The Linux loader: starts Linux from the USB drive, every time |
-| [**Linux Flasher**](https://github.com/abrocoma/PS5-Linux-Flasher) (`Linux_Flasher.elf`) | Optional: writes the image to the drive on the PS5 itself, no PC needed |
-| [**m2loader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/m2loader.elf) | Only for [Linux on the M.2](#boot-from-the-m2-with-no-usb-m2linux) |
-
-The `.elf` files are PS5 payloads from our [PS5-Linux-Flasher](https://github.com/abrocoma/PS5-Linux-Flasher) repo. `usbloader.elf` is the official [ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader) with [one change](https://github.com/abrocoma/PS5-Linux-Flasher/tree/main/loader): it closes the PS5's drives cleanly, so the PS5 doesn't repair its storage after Linux.
+Want Linux on an NVMe drive in the M.2 slot? See [Boot from the M.2](#boot-from-the-m2-with-no-usb-m2linux).
 
 ## How it works
 
@@ -26,7 +20,7 @@ The `.elf` files are PS5 payloads from our [PS5-Linux-Flasher](https://github.co
 3. When you press the power button, the PS5 **wakes up in Linux** instead of PS5 OS.
 4. **Restarting takes you back to PS5 OS.** To get into Linux again, run the exploit and the loader again.
 
-From USB, Linux runs entirely from the drive and installs nothing on the PS5's internal storage. Only the [M.2 setup](#boot-from-the-m2-with-no-usb-m2linux) puts a few small starter files there.
+From USB, Linux runs entirely from the drive and installs nothing on the PS5's internal storage.
 
 ## Contents
 
@@ -48,7 +42,7 @@ From USB, Linux runs entirely from the drive and installs nothing on the PS5's i
 > [!CAUTION]
 > Flashing **erases the whole drive**.
 
-**On the PS5, no PC:** load [Linux_Flasher.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf). It downloads the image, writes it to the drive and checks it ([guide](https://github.com/abrocoma/PS5-Linux-Flasher#how-to-use)).
+**On the PS5, no PC:** use our [Linux Flasher](https://github.com/abrocoma/PS5-Linux-Flasher). It downloads the image, writes it to the drive and checks it.
 
 **With a PC:** download the `.img.xz` from the [latest release](https://github.com/abrocoma/PS5-CachyOS/releases/latest).
 - **Windows / macOS:** extract it to get the `.img` (Windows: [7-Zip](https://www.7-zip.org/); macOS: double-click it), then flash that with [balenaEtcher](https://etcher.balena.io/).
@@ -143,7 +137,7 @@ The updater offers these at the end, one key each: CPU **boost**, **Cloudflare D
 **Experimental.** Linux can start from an M.2 SSD with no USB drive plugged in, and updates keep working.
 
 1. Start CachyOS from USB and copy it to the M.2 with [install-to-m2.sh](m2linux/install-to-m2.sh). **This erases the M.2, PS5 games included.**
-2. On the PS5, load [Linux_Flasher.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf) → **M2 → Set up USB-less boot**, once.
+2. On the PS5, load [Linux_Flasher.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf) → **M2 → Set up USB-less boot**, once. It puts a few small starter files on the PS5's internal storage.
 3. From then on, load [m2loader.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/m2loader.elf) instead of `usbloader.elf`.
 
 Read the **[full guide](m2linux/)** first: Gen3 and Gen4 drives need different steps.
