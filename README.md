@@ -4,8 +4,6 @@
 
 ![Gaming Mode on the PS5: the Steam library in the SteamOS-style interface](images/gaming-mode.jpg)
 
-Built on the official [ps5-linux](https://github.com/ps5-linux) image and kernel patches, with our own fixes, updater and tools on top.
-
 ## What you need
 
 - A **jailbroken PS5**, firmware 3.00-13.60
