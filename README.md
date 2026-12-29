@@ -111,7 +111,7 @@ curl -fsSL https://raw.githubusercontent.com/abrocoma/PS5-CachyOS/main/scripts/u
 
 ![The PS5 CachyOS Updater: console info at the top, one line per step including rest mode, all done in 57 s](images/updater-pc8fe5.png)
 
-It updates, in order: the **PS5 kernel**, **fixes**, the **Gaming Mode and Steam extras**, **FreeSync and 1080p 144 Hz** (asks), **rest mode** (asks, default no, see [Rest mode](#rest-mode)), the **quiet fan curve** (asks, default no), the **update icon** with a daily check for new kernels, and finally **all system packages and Flatpak apps** (asks). Restart afterwards if the kernel changed.
+It updates, in order: the **PS5 kernel**, **fixes**, the **Gaming Mode and Steam extras**, **FreeSync and 1080p 144 Hz** (asks), **rest mode** (asks, default no, see [Rest mode](#rest-mode)), the **quiet fan curve** (asks, default no), the **update icon** with a daily check for new kernels, and finally **all system packages and Flatpak apps** (asks). Restart afterwards if the kernel or a boot setting changed.
 
 **Undo:** the same line with `| sh -s -- --rollback` at the end. Package updates can't be undone.
 
@@ -167,7 +167,7 @@ The same menu has the **Performance Overlay Level** (fps, CPU/GPU load, temperat
 
 ## 7. Extras: boost, fan and video
 
-**Update PS5 CachyOS** (the desktop icon, [section 5](#5-updating)) offers the extras at the end that aren't installed yet, one key each: CPU **boost**, **Cloudflare DNS**, the **PS5 Hardware Control** app and a set of **KDE apps** (Kate, KDE Connect, Ark, Gwenview, Okular).
+**Update PS5 CachyOS** (the desktop icon, [section 5](#5-updating)) offers the extras at the end that aren't installed yet, one key each: CPU **boost**, **Cloudflare DNS**, the **PS5 Hardware Control** app, the **bpfland** CPU scheduler (smoother when the CPU is fully loaded; needs a kernel newer than 7.3.11-pc8fe8; off again: `sudo systemctl disable --now bpfland`) and a set of **KDE apps** (Kate, KDE Connect, Ark, Gwenview, Okular).
 
 On the official ps5-linux image, use `install.sh` instead ([docs/advanced.md](docs/advanced.md#using-the-official-image-instead)).
 
@@ -247,6 +247,8 @@ A few `CR` errors in dmesg at boot are normal.
 `cmdline.txt` on the `boot` partition contains `rootwait rootdelay=60` (wait for the disk), `usbcore.autosuspend=-1` (no USB sleep) and `usbc_dp.enable=0` (without it, a USB-C SSD on the front port drops off after boot).
 
 - **USB-C SSD with resets or freezes?** Add `usb-storage.quirks=xxxx:yyyy:u` with your drive's ID from `lsusb`.
+- **Precise timers:** `tsc=reliable`. Without it Linux on the PS5 only has 1 ms timers, which can cost performance in games ([ps5-linux-image #62](https://github.com/ps5-linux/ps5-linux-image/issues/62)). The updater adds it. Check: `python3 -c "import time; print(time.clock_getres(time.CLOCK_MONOTONIC))"` shows `1e-09`, not `0.001`.
+- **NTSYNC:** the updater loads the kernel's `ntsync` module (`/etc/modules-load.d/ntsync.conf`), which newer Proton and Wine versions use for Windows games. Check: `ls /dev/ntsync`.
 - **Renaming the root label** (useful with more than one ps5-linux drive): change `root=LABEL=` in `cmdline.txt` **and** the `/` line in `/etc/fstab`.
 </details>
 

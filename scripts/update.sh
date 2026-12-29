@@ -8,7 +8,9 @@
 # It runs, in order:
 #   1. update-kernel.sh   newest PS5 kernel + modules + Wi-Fi driver (+ 12-bit colour fix)
 #   2. Fixes:            12-bit colour script only on FLAVA3 (PS5 Slim / VERDE got a colour tint),
-#                         Wi-Fi after a warm restart (kexec)
+#                         Wi-Fi after a warm restart (kexec), precise timers (tsc=reliable in
+#                         cmdline.txt; without it Linux on the PS5 only has 1 ms timers),
+#                         NTSYNC for Windows games (loads the kernel's ntsync module)
 #   3. update-extras.sh   Gaming Mode launcher (refresh rate in Steam, HDR on PS5 Fat/Pro, no Steam
 #                         update loop, performance overlay), desktop Steam -steamos3 override,
 #                         16-thread shader pre-caching, 12-bit colour default,
@@ -22,7 +24,7 @@
 #                         shows a notification when a newer kernel is out
 #   8. System packages:   pacman -Syu + flatpak update + lists new .pacnew files (asks first)
 #   Then optional extras not yet installed (one key each): CPU boost (ps5-linux-tools),
-#   Cloudflare DNS, PS5 Hardware Control app (NotHavocc),
+#   Cloudflare DNS, PS5 Hardware Control app (NotHavocc), bpfland CPU scheduler,
 #   KDE apps (Kate, KDE Connect, Ark, Gwenview, Okular).
 # Steps 1-7 keep backups, so --rollback undoes them (package updates in step 8 can't be undone).
 set -u
@@ -31,6 +33,7 @@ R=https://raw.githubusercontent.com/abrocoma/PS5-CachyOS/main/scripts
 BOOT=${PS5_BOOT:-/boot/efi}
 CMD="$BOOT/cmdline.txt"
 OPTS="hdmi.vrr=1 hdmi.extended_tmds=1"
+BPF=/etc/systemd/system/bpfland.service
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
@@ -263,6 +266,20 @@ if [ "${1:-}" = "--rollback" ]; then
 		say "Boot options"
 		sudo cp "$CMD.bak-update" "$CMD" && echo "Boot options restored."
 	fi
+	# only when the updater added it (.bak-tsc)
+	if [ -f "$CMD.bak-tsc" ]; then
+		say "Precise timers"
+		sudo sed -i '1s/ tsc=reliable//' "$CMD" && sudo rm -f "$CMD.bak-tsc" && echo "tsc=reliable removed from the boot options."
+	fi
+	if grep -qs '^# PS5-CachyOS updater' /etc/modules-load.d/ntsync.conf; then
+		say "NTSYNC"
+		sudo rm -f /etc/modules-load.d/ntsync.conf && echo "NTSYNC off after a restart."
+	fi
+	if grep -qs '^# PS5-CachyOS updater' "$BPF"; then
+		say "bpfland"
+		sudo systemctl disable --now bpfland.service 2>/dev/null
+		sudo rm -f "$BPF" && sudo systemctl daemon-reload && echo "bpfland off, the normal CPU scheduler is back."
+	fi
 	if grep -q 'S3_RESUME_ENABLED=1' "$CMD" 2>/dev/null || [ -e /usr/local/sbin/ps5-sleep-check ]; then
 		say "Rest mode"
 		sudo sed -i 's/ S3_RESUME_ENABLED=1//' "$CMD"
@@ -373,11 +390,37 @@ wifi_step() {
 	rm -f /tmp/ps5-stage-firmware.new /tmp/ps5-wifi-order.conf.new
 	[ -z "$w" ] || echo "Wi-Fi start fixed"
 }
+# Precise timers. The kernel only uses high-resolution timers when it trusts the CPU's clock (TSC),
+# and the PS5 has no second clock to check it against, so without tsc=reliable every timer is
+# rounded to 1 ms. A tsc= option that's already there stays as it is.
+timer_step() {
+	[ -s "$CMD" ] || { echo "no $CMD"; return 0; }
+	if grep -qE '(^|[[:space:]])tsc=' "$CMD"; then echo "tsc= is already set"; return 0; fi
+	sudo cp "$CMD" "$CMD.bak-tsc" && sudo sed -i '1s/[[:space:]]*$/ tsc=reliable/' "$CMD" && sync &&
+		grep -q ' tsc=reliable$' "$CMD" && echo "precise timers turned on"
+}
+# NTSYNC: Wine and Proton use it for faster Windows games when /dev/ntsync is there. The kernel has
+# the module, but nothing loads it. A module file someone made themselves stays as it is.
+NT=/etc/modules-load.d/ntsync.conf
+ntsync_step() {
+	[ ! -e "$NT" ] || { echo "already set"; return 0; }
+	modinfo ntsync >/dev/null 2>&1 || { echo "this kernel has no ntsync module"; return 0; }
+	printf '# PS5-CachyOS updater\nntsync\n' | sudo tee "$NT" >/dev/null && sudo modprobe ntsync && echo "NTSYNC turned on"
+}
 FIXED= FIXBAD=
 run Fixes fixes_step || FIXBAD=Fixes
 out Fixes | grep -q 'colour script updated' && FIXED="colour script updated"
 run WiFi wifi_step || FIXBAD="$FIXBAD WiFi"
 out WiFi | grep -q 'Wi-Fi start fixed' && FIXED="${FIXED:+$FIXED, }Wi-Fi after a warm restart"
+# only when the kernel step was fine: it checks that this boot partition belongs to this system
+if [ "$KFAIL" = 0 ]; then
+	run Timers timer_step || FIXBAD="$FIXBAD Timers"
+	if out Timers | grep -q 'precise timers turned on'; then
+		FIXED="${FIXED:+$FIXED, }precise timers"; RESTART=1
+	fi
+fi
+run NTSYNC ntsync_step || FIXBAD="$FIXBAD NTSYNC"
+out NTSYNC | grep -q 'NTSYNC turned on' && FIXED="${FIXED:+$FIXED, }NTSYNC"
 if [ -n "$FIXBAD" ]; then
 	bad "Fixes" "failed"; for f in $FIXBAD; do why "$f"; done
 else
@@ -579,6 +622,37 @@ hwcon_step() {
 		(cd "$d/src" && bash ./install.sh --force) || { rm -rf "$d"; return 1; }
 	rm -rf "$d"
 }
+# bpfland (sched-ext) reads the kernel config from /proc/config.gz, so it's only offered on kernels
+# that have it.
+has_bpf() { systemctl is-enabled -q bpfland.service 2>/dev/null; }
+can_bpf() { [ -d /sys/kernel/sched_ext ] && [ -e /proc/config.gz ]; }
+bpf_step() {
+	sudo pacman -S --needed --noconfirm scx-scheds || return 1
+	sudo tee "$BPF" >/dev/null <<'PS5EOF' || return 1
+# PS5-CachyOS updater
+[Unit]
+Description=bpfland CPU scheduler (sched-ext)
+ConditionPathExists=/sys/kernel/sched_ext
+
+[Service]
+ExecStart=/usr/bin/scx_bpfland
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+PS5EOF
+	sudo systemctl daemon-reload && sudo systemctl enable --now bpfland.service || return 1
+	i=0
+	while [ $i -lt 10 ]; do
+		grep -qs '^bpfland' /sys/kernel/sched_ext/root/ops && { echo "bpfland is running"; return 0; }
+		sleep 1; i=$((i + 1))
+	done
+	sudo journalctl -u bpfland.service -b --no-pager -n 5
+	sudo systemctl disable --now bpfland.service
+	return 1
+}
 while :; do
 	menu=
 	keys=
@@ -586,6 +660,7 @@ while :; do
 	has_dns   || { menu="$menu\n    [d]  Faster website loading (Cloudflare DNS 1.1.1.1)"; keys="$keys d"; }
 	if ! has_hwcon; then menu="$menu\n    [h]  PS5 Hardware Control app by NotHavocc (fan, temps, GPU, LED)"; keys="$keys h"
 	elif [ -n "$HWCON_NEW" ]; then menu="$menu\n    [h]  Update PS5 Hardware Control: $(hwcon_have) -> ${HWCON_NEW#v} (settings kept)"; keys="$keys h"; fi
+	if ! has_bpf && can_bpf; then menu="$menu\n    [s]  bpfland CPU scheduler: smoother when the CPU is fully loaded (155 MB)"; keys="$keys s"; fi
 	APPS=$(missing_apps)
 	[ -z "$APPS" ] || { menu="$menu\n    [k]  KDE apps: $(app_names "$APPS")"; keys="$keys k"; }
 	# "b, d or h" from the keys still on offer
@@ -609,6 +684,9 @@ while :; do
 			if [ -n "$HWCON_NEW" ]; then ok "PS5 Hardware Control" "updated to ${HWCON_NEW#v}: restart the app if it's open"; HWCON_NEW=
 			else ok "PS5 Hardware Control" "installed: app menu, PS5 Hardware Control"; fi
 		else bad "PS5 Hardware Control" "failed"; why Hwcon; break; fi ;;
+	s|S)
+		busy "bpfland" "installing"
+		if run Bpfland bpf_step; then ok "bpfland" "on"; else bad "bpfland" "failed, the normal scheduler stays"; why Bpfland; break; fi ;;
 	k|K)
 		busy "KDE apps" "installing (1-2 min)"
 		if run KDEapps sudo pacman -S --needed --noconfirm $APPS; then ok "KDE apps" "installed"; else bad "KDE apps" "failed"; why KDEapps; break; fi ;;
