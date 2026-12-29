@@ -2,6 +2,11 @@
 
 **Steam Deck mode and a Linux desktop on your jailbroken PS5.**
 
+![Firmware 3.00-13.60](https://img.shields.io/badge/PS5_firmware-3.00--13.60-0070d1)
+![Kernel 7.3.11](https://img.shields.io/badge/kernel-7.3.11-333)
+![KDE Plasma 6.8](https://img.shields.io/badge/KDE_Plasma-6.8-1d99f3)
+![Wayland](https://img.shields.io/badge/Wayland-yes-2ea44f)
+
 ![Gaming Mode on the PS5: the Steam library in the SteamOS-style interface](images/gaming-mode.jpg)
 
 ## What you need
