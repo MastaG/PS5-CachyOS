@@ -8,10 +8,12 @@
 
 - A **jailbroken PS5**, firmware 3.00-13.60
 - A **USB drive** (it will be erased)
-- The **[CachyOS image](https://github.com/abrocoma/PS5-CachyOS/releases/latest)** (`.img.xz`, 2 GB)
-- The **Linux loader**, [usbloader.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf): the official [ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader) with [one change](https://github.com/abrocoma/PS5-Linux-Flasher/tree/main/loader), so the PS5 doesn't repair its storage after Linux
 
-Want Linux on an NVMe drive in the M.2 slot? See [Boot from the M.2](#boot-from-the-m2-with-no-usb-m2linux).
+| File | What it's for |
+|---|---|
+| [**CachyOS image**](https://github.com/abrocoma/PS5-CachyOS/releases/latest) | The system (`.img.xz`, 2 GB) |
+| [**usbloader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf) | The Linux loader: starts Linux from the USB drive |
+| [**m2loader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/m2loader.elf) | Optional, for [Linux on an M.2 drive](#boot-from-the-m2-with-no-usb-m2linux) |
 
 ## How it works
 
