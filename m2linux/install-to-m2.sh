@@ -509,7 +509,12 @@ if [ "$MODE" = full ]; then
 		--exclude='/tmp/*' --exclude='/var/tmp/*' --exclude='/mnt/*' --exclude='/media/*' \
 		--exclude='/lost+found' --exclude='/boot/efi/*' --exclude='/swapfile' \
 		--exclude='/var/cache/pacman/pkg/*' \
-		"${SRC%/}/" "$WORK/root/"
+		"${SRC%/}/" "$WORK/root/" || {
+		rc=$?
+		# 24 = files disappeared while copying (browser cache, logs): normal on a running system
+		[ "$rc" = 24 ] || die "copying the system failed (rsync code $rc, see the lines above). The M.2 is not finished: run --full again"
+		echo "Some temporary files disappeared during the copy. That's fine, going on."
+	}
 else
 	say "Boot files only, for the system already on $DISK"
 	[ -b "$BOOTP" ] && [ -b "$ROOTP" ] || die "$DISK has no partitions 1 and 2"
