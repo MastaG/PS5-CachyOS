@@ -117,14 +117,14 @@ When you're done, `rm -rf ~/kernel` frees the 15 GB.
 |---|---|---|
 | `install.sh` | Checks the core fixes, offers the extras | [7](../README.md#7-extras-boost-fan-and-video), [official image](#using-the-official-image-instead) |
 | `scripts/boot-to-desktop.sh` | Pick `plasma` or `gamescope` for the next boot | [4](../README.md#4-gaming-mode-and-the-desktop) |
-| `scripts/fix-black-screen.sh` | TTY switch + link re-lock + double hotplug | [black screen](troubleshooting.md#black-screen) |
+| `scripts/fix-black-screen.sh` | TTY switch + link re-lock + double hotplug | [6](../README.md#6-display-freesync-and-hdr) |
 | `scripts/update.sh` | Updates an existing install in one go (kernel, fixes, Gaming Mode/Steam extras, FreeSync, optional fan curve, updater icon + daily check, system packages + Flatpaks), `--rollback` to undo steps 1–6 | [5](../README.md#5-updating) |
 | `scripts/update-kernel.sh` | Installs the newest PS5 kernel without reflashing, `--rollback` to undo | [5](../README.md#5-updating) |
 | `scripts/update-extras.sh` | Adds the Gaming Mode and Steam extras (no Steam update loop, desktop `-steamos3`, performance overlay, 16-thread shader pre-caching, refresh rate in Steam, HDR in Gaming Mode on FLAVA3, 12-bit colour by default, Steam update-check fix, lock-screen keyboard), `--rollback` to undo | [5](../README.md#5-updating) |
 | `kernel/ps5-kernel-*.tar.zst` | Newest PS5 kernel + modules for `update-kernel.sh`, with `.sha256` | [5](../README.md#5-updating) |
 | `scripts/quiet-fan.sh` | Quieter fan curve + SoC temperature in the panel, `--remove` to undo | [7](../README.md#7-extras-boost-fan-and-video) |
-| `files/usr/local/bin/dp-link-lock` | Locks the display link to 4 lanes HBR3 | [black screen](troubleshooting.md#black-screen) |
-| `files/etc/systemd/system/dp-link-lock.service` | Runs it before the display starts | [black screen](troubleshooting.md#black-screen) |
+| `files/usr/local/bin/dp-link-lock` | Locks the display link to 4 lanes HBR3 | [6](../README.md#6-display-freesync-and-hdr) |
+| `files/etc/systemd/system/dp-link-lock.service` | Runs it before the display starts | [6](../README.md#6-display-freesync-and-hdr) |
 | `files/etc/systemd/system/bt-connectable.service` | Lets the DualSense reconnect | [Wi-Fi and Bluetooth](troubleshooting.md#wi-fi-and-bluetooth) |
 | `files/etc/modules-load.d/dualsense.conf` | Loads `hidp` + `hid_playstation` | [official image](#using-the-official-image-instead) |
 | `files/etc/systemd/zram-generator.conf` | zram swap, ram/2, zstd | [official image](#using-the-official-image-instead) |

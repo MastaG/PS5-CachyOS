@@ -156,7 +156,6 @@ Read the **[full guide](m2linux/)** first: Gen3 and Gen4 drives need different s
 - [Games lag or stutter](#7-extras-boost-fan-and-video): turn on CPU boost and raise the VRAM
 - [Wi-Fi, Bluetooth and DualSense](docs/troubleshooting.md#wi-fi-and-bluetooth)
 - [Websites slow to start loading](docs/troubleshooting.md#websites-slow-to-start-loading)
-- [Black screen on the first boot](docs/troubleshooting.md#black-screen) (rare, mostly older versions)
 
 Not listed? [Open an issue](https://github.com/abrocoma/PS5-CachyOS/issues) with your PS5 model, firmware and the output of `uname -r`.
 

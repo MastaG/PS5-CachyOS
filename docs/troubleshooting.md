@@ -28,18 +28,3 @@ Turn on [CPU boost](../README.md#7-extras-boost-fan-and-video) and raise the [VR
 ## Websites slow to start loading
 
 Some routers' DNS stalls on certain lookups, so websites and Steam take 5-10 seconds to start. Fix: **Update PS5 CachyOS** → **d** (Cloudflare DNS) at the end, or in **System Settings → Wi-Fi & Internet** set IPv4 and IPv6 to **Automatic (Only addresses)** with DNS `1.1.1.1, 1.0.0.1`.
-
-## Black screen
-
-An old issue, seen mostly on the first boot. The image now locks the display link at every boot to prevent it. If you still get it, try in order:
-
-1. **Switch TTYs** with a USB keyboard: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F2</kbd>, wait 3 seconds, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd>. Repeat once or twice.
-2. **Switch the TV input** away and back.
-3. **Re-lock the link** from tty2 (log in blind) or over SSH (`ssh steam@ps5`):
-   ```sh
-   echo "4 0x1e" | sudo tee /sys/kernel/debug/dri/0/DP-1/link_settings
-   echo 1 | sudo tee /sys/kernel/debug/dri/0/DP-1/trigger_hotplug
-   ```
-   Still black? Run the second line again a few seconds later. With this repo on the PS5, `sudo ./scripts/fix-black-screen.sh` does it all.
-
-A few `CR` errors in dmesg at boot are normal.
