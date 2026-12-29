@@ -1,6 +1,6 @@
 # CachyOS on PS5
 
-**Play your Steam games on a jailbroken PS5**, with the same Gaming Mode as on the Steam Deck and a Linux desktop.
+**Steam Deck mode and a Linux desktop on your jailbroken PS5.**
 
 ![Gaming Mode on the PS5: the Steam library in the SteamOS-style interface](images/gaming-mode.jpg)
 
