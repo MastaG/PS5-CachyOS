@@ -334,6 +334,8 @@ fixes_step() {
 # delete the icon, it stays away.
 color_icon() {
 	{ sudo dmesg; sudo journalctl -k -b; } 2>/dev/null | grep -q 'HDMI IC Type \[FLAVA3\]' || return 0
+	# the icon's window needs kdialog, which some installs don't have
+	command -v kdialog >/dev/null || sudo pacman -S --needed --noconfirm kdialog </dev/null || echo "kdialog is missing: sudo pacman -Syu kdialog"
 	fetch files/ps5-color-switch > /tmp/ps5-color-switch.new || return 1
 	if ! cmp -s /tmp/ps5-color-switch.new /usr/local/bin/ps5-color-switch; then
 		first=1; [ ! -e /usr/local/bin/ps5-color-switch ] || first=0

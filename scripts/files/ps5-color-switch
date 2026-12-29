@@ -6,6 +6,11 @@ root() { sudo -n "$@" 2>/dev/null || { [ $? = 3 ] && return 3; pkexec "$@"; }; }
 k() { kscreen-doctor "output.DP-1.$1" >/dev/null 2>&1; }
 err() { kdialog --title "$T" --error "$1"; exit 1; }
 now=$(root $CD status); cur=${now%% *}
+if ! command -v kdialog >/dev/null; then
+	notify-send "$T" "kdialog is missing. Install it with: sudo pacman -Syu kdialog" 2>/dev/null
+	echo "kdialog is missing: sudo pacman -Syu kdialog" >&2
+	[ -n "$1" ] || exit 1
+fi
 want=$1
 if [ -z "$want" ]; then
 	a=off b=off; [ "$cur" = 444 ] && a=on || b=on
