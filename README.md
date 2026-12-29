@@ -159,6 +159,8 @@ The same menu has the **Performance Overlay Level** (fps, CPU/GPU load, temperat
 
 **HDR in Gaming Mode** (PS5 Fat and Pro / FLAVA3): turn on HDR in the monitor's menu if it has a setting for it, then quick menu → **Performance** → **Enable HDR**. Steam's SDR brightness slider works too. The PS5 Slim keeps sRGB output without HDR, because HDR signalling gives a black screen on its HDMI chip.
 
+**Color Mode (PS5 Fat):** the **Color Mode** desktop icon switches between **4:2:2, 12-bit** (default: smoother gradients, needed for HDR) and **4:4:4, 8-bit** (sharpest colored text, no HDR). It switches right away and stays after a restart. Missing the icon? Run **Update PS5 CachyOS** once.
+
 **HDMI chip:** check yours with `sudo dmesg | grep "HDMI IC"`. **FLAVA3** (launch model) does HDR and 12-bit colour. **VERDE** (Slim) is limited to 8-bit colour without HDR.
 
 ![KDE Display settings on the PS5: 2560x1440 at 144 Hz, Adaptive sync (FreeSync) available, Enable HDR ticked, 12 bits per colour](images/display-vrr-pb33e.jpg)

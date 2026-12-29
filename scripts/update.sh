@@ -328,6 +328,24 @@ fixes_step() {
 		sudo cp "$CD" "$CD.bak-update" && sudo install -m 755 /tmp/ps5-color-depth.new "$CD" && echo "colour script updated"
 	fi
 	rm -f /tmp/ps5-color-depth.new
+	color_icon
+}
+# "Color Mode" desktop icon: 4:4:4 or 4:2:2. Only for the PS5 Fat's HDMI chip. Added once: if you
+# delete the icon, it stays away.
+color_icon() {
+	{ sudo dmesg; sudo journalctl -k -b; } 2>/dev/null | grep -q 'HDMI IC Type \[FLAVA3\]' || return 0
+	fetch files/ps5-color-switch > /tmp/ps5-color-switch.new || return 1
+	if ! cmp -s /tmp/ps5-color-switch.new /usr/local/bin/ps5-color-switch; then
+		first=1; [ ! -e /usr/local/bin/ps5-color-switch ] || first=0
+		if [ $first = 1 ]; then
+			desk=$(xdg-user-dir DESKTOP 2>/dev/null) || desk=$HOME/Desktop
+			fetch files/ps5-color-mode.desktop > /tmp/ps5-color-mode.new || return 1
+			mkdir -p "$desk" && install -m 755 /tmp/ps5-color-mode.new "$desk/ps5-color-mode.desktop" && echo "Color Mode icon added"
+			rm -f /tmp/ps5-color-mode.new
+		fi
+		sudo install -m 755 /tmp/ps5-color-switch.new /usr/local/bin/ps5-color-switch
+	fi
+	rm -f /tmp/ps5-color-switch.new
 }
 # Wi-Fi after a warm restart: the chip has lost its PCI addresses and locks up when udev loads the
 # driver before they are back. ps5-stage-firmware puts them back and then loads the driver, so

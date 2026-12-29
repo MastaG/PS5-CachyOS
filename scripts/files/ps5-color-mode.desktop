@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Color Mode
+Comment=Switch between 4:4:4 (sharp text) and 4:2:2 (HDR)
+Icon=preferences-desktop-display-color
+Exec=/usr/local/bin/ps5-color-switch
+Terminal=false
+Categories=Settings;
