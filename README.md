@@ -1,6 +1,6 @@
 # CachyOS on PS5
 
-**A full Linux desktop and Steam on a jailbroken PS5.** Flash the image to a USB SSD, load the Linux loader, play.
+**A full Linux desktop and Steam on a jailbroken PS5.** Flash the image to a USB drive, load the Linux loader, play.
 
 ![Gaming Mode on the PS5: the Steam library in the SteamOS-style interface](images/gaming-mode.jpg)
 
@@ -9,14 +9,14 @@ Built on the official [ps5-linux](https://github.com/ps5-linux) image and kernel
 ## What you need
 
 - A **jailbroken PS5**, firmware 3.00-13.60
-- A **USB 3 SSD** (it will be erased)
+- A **USB drive** or **NVMe drive** (it will be erased)
 - These files:
 
 | File | What it's for |
 |---|---|
 | [**CachyOS image**](https://github.com/abrocoma/PS5-CachyOS/releases/latest) (`.img.xz`, 2 GB) | The system. Linux Flasher can download it for you |
-| [**usbloader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf) | The Linux loader: starts Linux from the USB SSD, every time |
-| [**Linux_Flasher.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf) | Optional: writes the image to the SSD on the PS5 itself, no PC needed |
+| [**usbloader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/usbloader.elf) | The Linux loader: starts Linux from the USB drive, every time |
+| [**Linux_Flasher.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf) | Optional: writes the image to the drive on the PS5 itself, no PC needed |
 | [**m2loader.elf**](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/m2loader.elf) | Only for [Linux on the M.2](#boot-from-the-m2-with-no-usb-m2linux) |
 
 The `.elf` files are PS5 payloads from our [PS5-Linux-Flasher](https://github.com/abrocoma/PS5-Linux-Flasher) repo. `usbloader.elf` is the official [ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader) with [one change](https://github.com/abrocoma/PS5-Linux-Flasher/tree/main/loader): it closes the PS5's drives cleanly, so the PS5 doesn't repair its storage after Linux.
@@ -24,11 +24,11 @@ The `.elf` files are PS5 payloads from our [PS5-Linux-Flasher](https://github.co
 ## How it works
 
 1. An **exploit** lets the PS5 run your own payloads.
-2. The **Linux loader** reads the kernel from the SSD into memory and puts the PS5 into rest mode.
+2. The **Linux loader** reads the kernel from the drive into memory and puts the PS5 into rest mode.
 3. When you press the power button, the PS5 **wakes up in Linux** instead of PS5 OS.
 4. **Restarting takes you back to PS5 OS.** To get into Linux again, run the exploit and the loader again.
 
-From USB, Linux runs entirely from the SSD and installs nothing on the PS5's internal storage. Only the [M.2 setup](#boot-from-the-m2-with-no-usb-m2linux) puts a few small starter files there.
+From USB, Linux runs entirely from the drive and installs nothing on the PS5's internal storage. Only the [M.2 setup](#boot-from-the-m2-with-no-usb-m2linux) puts a few small starter files there.
 
 ## Contents
 
@@ -48,13 +48,13 @@ From USB, Linux runs entirely from the SSD and installs nothing on the PS5's int
 ## 1. Flash the image
 
 > [!CAUTION]
-> Flashing **erases the whole SSD**.
+> Flashing **erases the whole drive**.
 
-**On the PS5, no PC:** load [Linux_Flasher.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf). It downloads the image, writes it to the SSD and checks it ([guide](https://github.com/abrocoma/PS5-Linux-Flasher#how-to-use)).
+**On the PS5, no PC:** load [Linux_Flasher.elf](https://github.com/abrocoma/PS5-Linux-Flasher/releases/latest/download/Linux_Flasher.elf). It downloads the image, writes it to the drive and checks it ([guide](https://github.com/abrocoma/PS5-Linux-Flasher#how-to-use)).
 
 **With a PC:** download the `.img.xz` from the [latest release](https://github.com/abrocoma/PS5-CachyOS/releases/latest).
 - **Windows / macOS:** extract it to get the `.img` (Windows: [7-Zip](https://www.7-zip.org/); macOS: double-click it), then flash that with [balenaEtcher](https://etcher.balena.io/).
-- **Linux:** find the SSD with `lsblk`, check the download and write to the **whole disk** (`/dev/sdX`, not `/dev/sdX1`):
+- **Linux:** find the drive with `lsblk`, check the download and write to the **whole disk** (`/dev/sdX`, not `/dev/sdX1`):
   ```sh
   sha256sum -c ps5-cachyos-*.img.xz.sha256     # the .sha256 file is on the release page; must say OK
   xzcat ps5-cachyos-*.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
@@ -62,7 +62,7 @@ From USB, Linux runs entirely from the SSD and installs nothing on the PS5's int
 
 ## 2. Boot into Linux
 
-Plug the SSD into the **front USB-C port** or a **rear USB port**. Not the front USB-A port: it's only USB 2.0.
+Plug the drive into the **front USB-C port** or a **rear USB port**. Not the front USB-A port: it's only USB 2.0.
 
 1. **Turn on** (or restart) the PS5.
 2. **Run your exploit** (Y2JB, Relapse, etc.).
@@ -75,7 +75,7 @@ Plug the SSD into the **front USB-C port** or a **rear USB port**. Not the front
 
 ## 3. First boot and getting online
 
-The system **grows to fill the SSD**, a **setup screen** asks for timezone, hostname and password, then **Gaming Mode** starts. The default login is **`steam`** / **`steam`**.
+The system **grows to fill the drive**, a **setup screen** asks for timezone, hostname and password, then **Gaming Mode** starts. The default login is **`steam`** / **`steam`**.
 
 > [!WARNING]
 > **Change the password** (*Customize* in the setup screen, or `passwd` later). SSH with password login is on.
