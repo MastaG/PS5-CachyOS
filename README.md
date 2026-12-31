@@ -10,7 +10,7 @@
 **Run a full Linux desktop and Steam on a jailbroken PS5.** Flash a ready-made image to a USB SSD, boot it, play.
 
 ![Firmware 13.60](https://img.shields.io/badge/PS5_firmware-13.60-0070d1)
-![Kernel 7.3.5](https://img.shields.io/badge/kernel-7.3.5-333)
+![Kernel 7.3.11](https://img.shields.io/badge/kernel-7.3.11-333)
 ![KDE Plasma 6.8](https://img.shields.io/badge/KDE_Plasma-6.8-1d99f3)
 ![Wayland](https://img.shields.io/badge/Wayland-yes-2ea44f)
 
@@ -47,7 +47,7 @@ Everything upstream's image has is still in this one (Gaming Mode, HDR, FreeSync
 | | Upstream ([abrocoma/PS5-CachyOS](https://github.com/abrocoma/PS5-CachyOS)) | This fork |
 |---|---|---|
 | **File system** | ext4 | **btrfs** with CachyOS's subvolumes (`@`, `@home`, `@root`, `@srv`, `@cache`, `@log`, `@tmp`), zstd compression, **snapper** snapshots before and after every pacman run, btrfs Assistant |
-| **Kernel** | 7.3.5-pc8fe3 | **7.3.5-pc8fe-bc2**: upstream's kernel (1440p above 60 Hz on the Slim, CPU frequency driver: `patches/0017`, `0018`) plus the GFX1013 **amdgpu/KFD fixes** of linux-cachyos-bc250 (`patches/0008`-`0016`), which make GPU compute reliable: [KytyPS5-Native](#8-emulators) and [AI/LLM work](#9-ai-and-gpu-compute) (llama.cpp, ComfyUI, ROCm). The image has it. |
+| **Kernel** | 7.3.11-pc8fe9 | **7.3.11-pc8fe9-bc3**: upstream's kernel (all of its fixes: screen-off, 4K cold start, CPU frequency on the Pro, GPU hang recovery) plus the GFX1013 **amdgpu/KFD fixes** of linux-cachyos-bc250 (`patches/0020`-`0028`): no KIQ stalls or KFD resets under compute load, and compute queues that keep running under games. Source: [KERNEL-SOURCE.md](kernel/KERNEL-SOURCE.md) |
 | **Kernel command line** | | the BC-250's compute settings (`ttm.pages_limit`, `amdgpu.sched_policy=2`, `cwsr_enable=0`, `vm_update_mode=0`, `bc250_gfx_eop_events=2`) and zswap |
 | **Mesa** | Arch's | the BC-250 Mesa from `[bc250-cachyos]`: built for Zen 2, GFX1013 compute queue fix, FSR 4 support. Mesh shaders (DirectMesh) stay off on the PS5: they hang the PS5 Pro's GPU in Vulkan CTS |
 | **Swap** | zram | a swap file in its own subvolume (32 GB on a 128 GB+ drive) with zswap in front |
@@ -172,7 +172,7 @@ The PS5 boots into **Gaming Mode** every time: Steam's console interface, as on 
 
 ## 5. Updating
 
-Click **Update PS5 CachyOS** on the desktop (switch to the desktop first). Steam's own "up to date" message doesn't cover the system. In this fork it updates from this repo: the **7.3.5-pc8fe-bc** kernel line, this fork's fan curve, and system packages including the BC-250 Mesa from linux-cachyos-bc250. Every package update is a [snapshot](#snapshots) you can go back to.
+Click **Update PS5 CachyOS** on the desktop (switch to the desktop first). Steam's own "up to date" message doesn't cover the system. In this fork it updates from this repo: the **7.3.11-pc8fe9-bc3** kernel, this fork's fan curve, and system packages including the BC-250 Mesa from linux-cachyos-bc250. Every package update is a [snapshot](#snapshots) you can go back to.
 
 On an older install without that icon, run this once on the desktop as your normal user (**without** `sudo`):
 
@@ -180,7 +180,7 @@ On an older install without that icon, run this once on the desktop as your norm
 curl -fsSL https://raw.githubusercontent.com/MastaG/PS5-CachyOS/main/scripts/update.sh | sh
 ```
 
-![The PS5 CachyOS Updater: console info at the top, one line per step, all done in 1 min 21 s](images/updater-pc8fe.png)
+![The PS5 CachyOS Updater: console info at the top, one line per step, all done in 1 min 21 s](images/updater-pc8fe5.png)
 
 It updates, in order: the **PS5 kernel**, **fixes**, the **Gaming Mode and Steam extras**, **FreeSync and 1080p 144 Hz** (asks), **`kho=off`** in the boot options (1.5 GB more usable memory, see [AI](docs/AI.md#biggest-model-qwen38-flash-next-ps5-only)), the **fan curve** (asks, default no), the **update icon** with a daily check for new kernels, and finally **all system packages and Flatpak apps** (asks). Restart afterwards if the kernel changed.
 
@@ -279,7 +279,7 @@ Values reset at every boot. Only lower the curve if your console's cooling is in
 
 **PS5 Hardware Control:** [NotHavocc](https://github.com/NotHavocc)'s app ([ps5-hwcon-gui](https://github.com/NotHavocc/ps5-hwcon-gui)) shows temperatures, clocks and fan with history charts, and sets the fan, GPU clock, LED colour and more. Open it from the app menu; it asks for your password. Changing the fan curve in it replaces the image's quiet curve until the next restart. Its CPU page works with the CPU frequency driver in kernel 7.3.5-pc8fe-bc2 or newer (see below). For Gaming Mode there's the Decky version, [ps5-hwcon-plugin](https://github.com/NotHavocc/ps5-hwcon-plugin).
 
-**CPU frequency:** from kernel 7.3.5-pc8fe-bc2 (Update PS5 CachyOS installs it) the CPU speeds up and slows down with load like on a PC: `/sys/devices/system/cpu/cpufreq` with the usual governors (default `schedutil`) and a `boost` switch. Boost on (the default with CPU boost installed): every core at 3.5 GHz, for gaming. Boost off: 800 MHz-3.2 GHz with the load, cooler and quieter on the desktop: `echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost`. Driver: [`patches/0018`](patches/0018-ps5-cpufreq.patch) (from upstream), PS5 and Slim (not the Pro yet).
+**CPU frequency:** from kernel 7.3.5-pc8fe-bc2, on the PS5 Pro from 7.3.11-pc8fe9-bc3 (Update PS5 CachyOS installs it), the CPU speeds up and slows down with load like on a PC: `/sys/devices/system/cpu/cpufreq` with the usual governors (default `schedutil`) and a `boost` switch. Boost on (the default with CPU boost installed): every core at 3.5 GHz, for gaming. Boost off: 800 MHz-3.2 GHz with the load, cooler and quieter on the desktop: `echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost`. Driver: [`patches/0018`](patches/0018-ps5-cpufreq.patch) (from upstream), PS5 and Slim (not the Pro yet).
 
 **Video:** Firefox and Chrome use hardware video decode. The APU has **no AV1 decode**, so use the enhanced-h264ify extension for YouTube. KDE can't show GPU load; use `nvtop`.
 
@@ -313,7 +313,7 @@ Don't install `linux-cachyos-bc250-meta`: it pulls in the BC-250 kernel, which d
 
 ## 9. AI and GPU compute
 
-The kernel carries the GFX1013 compute (KFD) fixes made for the BC-250 board (same GPU family; `patches/0008`-`0016`, [KERNEL-SOURCE.md](kernel/KERNEL-SOURCE.md)), and the image ships the BC-250 Mesa. The BC-250's AI guides therefore apply here, copied into this repo with notes where the PS5 differs:
+The kernel carries the GFX1013 compute (KFD) fixes made for the BC-250 board (same GPU family; `patches/0020`-`0028`, [KERNEL-SOURCE.md](kernel/KERNEL-SOURCE.md)), and the image ships the BC-250 Mesa. The BC-250's AI guides therefore apply here, copied into this repo with notes where the PS5 differs:
 
 - **[Local AI](docs/AI.md)**: chat with llama.cpp (Vulkan) and images with ComfyUI.
 - **[ROCm / KFD support](docs/ROCM.md)**: why the patches are needed, ROCm and the `bc250-pytorch` package (from the `[bc250-cachyos]` repo the image already has).

@@ -1,0 +1,33 @@
+#!/bin/bash
+# "Color Mode" desktop icon: choose 4:4:4 or 4:2:2 (PS5 Fat). Also: ps5-color-switch 444|422
+CD=/usr/local/bin/ps5-color-depth
+T="Color Mode"
+root() { sudo -n "$@" 2>/dev/null || { [ $? = 3 ] && return 3; pkexec "$@"; }; }
+k() { kscreen-doctor "output.DP-1.$1" >/dev/null 2>&1; }
+err() { kdialog --title "$T" --error "$1"; exit 1; }
+now=$(root $CD status); cur=${now%% *}
+if ! command -v kdialog >/dev/null; then
+	notify-send "$T" "kdialog is missing. Install it with: sudo pacman -Syu kdialog" 2>/dev/null
+	echo "kdialog is missing: sudo pacman -Syu kdialog" >&2
+	[ -n "$1" ] || exit 1
+fi
+want=$1
+if [ -z "$want" ]; then
+	a=off b=off; [ "$cur" = 444 ] && a=on || b=on
+	want=$(kdialog --title "$T" --radiolist "Now: ${cur/4??/4:${cur:1:1}:${cur:2:1}}, ${now##* }-bit" \
+		444 "4:4:4, 8-bit: sharpest text, no HDR" $a \
+		422 "4:2:2, 12-bit: smoother gradients, HDR possible" $b) || exit 0
+fi
+case "$want" in 444) bits=8 other=12 ;; 422) bits=12 other=8 ;; *) echo "usage: $0 [444|422]" >&2; exit 2 ;; esac
+root $CD "$want" >/dev/null; r=$?
+[ $r != 3 ] || err "This PS5's HDMI chip always uses 8-bit 4:4:4. Nothing to switch."
+[ $r = 0 ] || err "Switching failed. Nothing was changed."
+[ "$want" = 444 ] && k hdr.disable
+# KDE applies the new format only when its colour resolution changes
+k maxbpc.$other; sleep 1.5; k maxbpc.$bits; sleep 2
+now=$(root $CD status)
+if [ "$now" = "$want $bits" ]; then
+	kdialog --title "$T" --passivepopup "On: 4:${want:1:1}:${want:2:1}, $bits-bit. Stays after a restart." 5
+else
+	err "The screen still gets: $now. Restart the PS5 to apply the change."
+fi

@@ -1,19 +1,42 @@
 #!/bin/sh
-# 12-bit 4:2:2 output to the PS5 HDMI bridge, FLAVA3 only (PS5 Fat).
+# Colour format to the PS5 HDMI bridge, FLAVA3 only (PS5 Fat).
+#   ps5-color-depth            at every start: apply the saved mode (default 422)
+#   ps5-color-depth 422        12-bit 4:2:2: smooth gradients, needed for HDR
+#   ps5-color-depth 444        8-bit RGB 4:4:4: sharpest coloured text, no HDR
+#   ps5-color-depth status     what is being sent now
+# 422 and 444 save the mode; the desktop icon "Color Mode" (ps5-color-switch) uses them.
 # VERDE (PS5 Slim) only supports 8-bit RGB: forcing 4:2:2 there gives a
 # yellow/red tint, so other chips keep the kernel's default output.
 # Kernel 7.3 renamed force_yuv422_output (1 = on) to force_yuv_pixel_format (2 = YCbCr 4:2:2).
-ic=$(dmesg 2>/dev/null | sed -n 's/.*HDMI IC Type \[\([A-Za-z0-9]*\)\].*/\1/p' | head -1)
-if [ "$ic" != FLAVA3 ]; then
-    echo "HDMI chip ${ic:-unknown}: keeping the default 8-bit RGB output"
-    exit 0
-fi
+SAVED=/etc/ps5-color-mode
 d=/sys/kernel/debug/dri/0/DP-1
 mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug
+if [ "$1" = status ]; then
+    bpc=$(tr -d '\0' < "$d/../crtc-0/amdgpu_current_bpc" | sed -n 's/.*Current: *//p')
+    case "$(tr -d '\0' < "$d/../crtc-0/amdgpu_current_colorspace")" in
+        *RGB*) echo "444 $bpc" ;;
+        *YCC*) echo "422 $bpc" ;;
+        *) echo "unknown $bpc" ;;
+    esac
+    exit 0
+fi
+ic=$(dmesg 2>/dev/null | sed -n 's/.*HDMI IC Type \[\([A-Za-z0-9]*\)\].*/\1/p' | head -1)
+[ -n "$ic" ] || ic=$(journalctl -k -b 2>/dev/null | sed -n 's/.*HDMI IC Type \[\([A-Za-z0-9]*\)\].*/\1/p' | head -1)
+if [ "$ic" != FLAVA3 ]; then
+    echo "HDMI chip ${ic:-unknown}: keeping the default 8-bit RGB output"
+    [ -z "$1" ] || exit 3
+    exit 0
+fi
+case "$1" in
+    422|444) mode=$1; echo "$mode" > "$SAVED" ;;
+    "") mode=$(cat "$SAVED" 2>/dev/null) ;;
+    *) echo "usage: ps5-color-depth [422|444|status]" >&2; exit 2 ;;
+esac
 for i in $(seq 60); do [ -e "$d/max_bpc" ] && break; sleep 0.5; done
-echo c > "$d/max_bpc"
+if [ "$mode" = 444 ]; then bpc=8 new=0 old=0; else bpc=c new=2 old=1; fi
+echo $bpc > "$d/max_bpc"
 if [ -e "$d/force_yuv_pixel_format" ]; then
-    echo 2 > "$d/force_yuv_pixel_format"
+    echo $new > "$d/force_yuv_pixel_format"
 else
-    echo 1 > "$d/force_yuv422_output"
+    echo $old > "$d/force_yuv422_output"
 fi

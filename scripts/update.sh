@@ -7,20 +7,28 @@
 # Run it as your normal user, NOT with sudo (it asks for the password itself).
 # It runs, in order:
 #   1. update-kernel.sh   newest PS5 kernel + modules + Wi-Fi driver (+ 12-bit colour fix)
-#   2. Fixes:            12-bit colour script only on FLAVA3 (PS5 Slim / VERDE got a colour tint)
+#   2. Fixes:            12-bit colour script only on FLAVA3 (PS5 Slim / VERDE got a colour tint),
+#                         Wi-Fi after a warm restart (kexec), precise timers (tsc=reliable in
+#                         cmdline.txt; without it Linux on the PS5 only has 1 ms timers),
+#                         NTSYNC for Windows games (loads the kernel's ntsync module)
 #   3. update-extras.sh   Gaming Mode launcher (refresh rate in Steam, HDR on PS5 Fat/Pro, no Steam
 #                         update loop, performance overlay), desktop Steam -steamos3 override,
-#                         16-thread shader pre-caching, "12-bit Colour" icon
+#                         16-thread shader pre-caching, 12-bit colour default,
+#                         lock-screen keyboard
 #   4. FreeSync + 1080p 144 Hz boot options (asks first), and kho=off udmabuf.size_limit_mb=16384:
 #      KHO's 1.5 GB scratch area (memory for a kexec'd kernel, which the PS5 loader never does) is
 #      given back, and the Flash Next engine can map its expert pool (docs/AI.md)
-#   5. quiet-fan.sh       quieter fan curve + SoC Temp in the panel (asks first, default no)
-#   6. Updater:           "Update PS5 CachyOS" icon (runs this script) + a daily check that
+#   5. Rest mode:         Sleep only when rest mode works (ps5-sleep-check), display refresh after
+#                         a wake; asks to turn rest mode on (experimental, default no, system
+#                         software 3.00-13.60), then shows whether the kernel took it
+#   6. quiet-fan.sh       quieter fan curve + SoC Temp in the panel (asks first, default no)
+#   7. Updater:           "Update PS5 CachyOS" icon (runs this script) + a daily check that
 #                         shows a notification when a newer kernel is out
-#   7. System packages:   pacman -Syu + flatpak update + lists new .pacnew files (asks first)
+#   8. System packages:   pacman -Syu + flatpak update + lists new .pacnew files (asks first)
 #   Then optional extras not yet installed (one key each): CPU boost (ps5-linux-tools),
-#   Cloudflare DNS, Xbox Wireless Adapter driver, PS5 Hardware Control app (NotHavocc).
-# Steps 1-6 keep backups, so --rollback undoes them (package updates in step 7 can't be undone).
+#   Cloudflare DNS, PS5 Hardware Control app (NotHavocc), bpfland CPU scheduler,
+#   KDE apps (Kate, KDE Connect, Ark, Gwenview, Okular).
+# Steps 1-7 keep backups, so --rollback undoes them (package updates in step 8 can't be undone).
 set -u
 
 R=https://raw.githubusercontent.com/MastaG/PS5-CachyOS/main/scripts
@@ -28,6 +36,7 @@ BOOT=${PS5_BOOT:-/boot/efi}
 CMD="$BOOT/cmdline.txt"
 OPTS="hdmi.vrr=1 hdmi.extended_tmds=1"
 MEMOPTS="kho=off udmabuf.size_limit_mb=16384"
+BPF=/etc/systemd/system/bpfland.service
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { printf '\n== %s\n' "$*"; }
@@ -53,6 +62,17 @@ run() { s=$1; shift; printf '\n===== %s =====\n' "$s" >> "$LOG"; "$@" >> "$LOG" 
 out() { awk -v m="===== $1 =====" '$0 == m { b = ""; on = 1; next } /^===== / { on = 0 } on { b = b $0 "\n" } END { printf "%s", b }' "$LOG"; }
 # the last lines of a failed step, under its line
 why() { out "$1" | grep -v '^[[:space:]]*$' | tail -n 6 | sed "s/^/      $DIM/; s/\$/$OFF/"; }
+# pacman's progress from the log, on the step's line, until it's killed (only in a terminal)
+pkg_progress() {
+	while sleep 1; do
+		out Packages | awk '
+			/^Packages \(/ { split($2, a, /[()]/); t = a[2] }
+			/^ .* downloading\.\.\.$/ && t { d++ }
+			/^(upgrading|installing|reinstalling|downgrading) .*\.\.\.$/ { i++; p = $2; sub(/\.\.\.$/, "", p) }
+			END { if (i) print "installing " i "/" t ": " p; else if (d) print "downloading " d "/" t }' |
+		while IFS= read -r m; do busy "System packages" "$(printf '%.60s' "$m")"; done
+	done
+}
 # The header: title and intro on the left, PS5 logo and this console's info on the right.
 # Narrow windows: no logo; very narrow: the info goes under the title.
 header() {
@@ -239,16 +259,44 @@ if [ "${1:-}" = "--rollback" ]; then
 	say "Gaming Mode extras"
 	fetch update-extras.sh | sudo sh -s -- --rollback
 	[ -f /usr/local/bin/ps5-color-depth.bak-update ] && sudo mv /usr/local/bin/ps5-color-depth.bak-update /usr/local/bin/ps5-color-depth && echo "Colour script restored."
+	if [ -f /etc/modprobe.d/ps5-wifi-order.conf ]; then
+		say "Wi-Fi start"
+		sudo rm -f /etc/modprobe.d/ps5-wifi-order.conf
+		[ -f /usr/local/sbin/ps5-stage-firmware.bak-update ] && sudo mv /usr/local/sbin/ps5-stage-firmware.bak-update /usr/local/sbin/ps5-stage-firmware
+		echo "Wi-Fi start restored."
+	fi
 	if [ -f "$CMD.bak-update" ]; then
 		say "Boot options"
 		sudo cp "$CMD.bak-update" "$CMD" && echo "Boot options restored."
+	fi
+	# only when the updater added it (.bak-tsc)
+	if [ -f "$CMD.bak-tsc" ]; then
+		say "Precise timers"
+		sudo sed -i '1s/ tsc=reliable//' "$CMD" && sudo rm -f "$CMD.bak-tsc" && echo "tsc=reliable removed from the boot options."
+	fi
+	if grep -qs '^# PS5-CachyOS updater' /etc/modules-load.d/ntsync.conf; then
+		say "NTSYNC"
+		sudo rm -f /etc/modules-load.d/ntsync.conf && echo "NTSYNC off after a restart."
+	fi
+	if grep -qs '^# PS5-CachyOS updater' "$BPF"; then
+		say "bpfland"
+		sudo systemctl disable --now bpfland.service 2>/dev/null
+		sudo rm -f "$BPF" && sudo systemctl daemon-reload && echo "bpfland off, the normal CPU scheduler is back."
+	fi
+	if grep -q 'S3_RESUME_ENABLED=1' "$CMD" 2>/dev/null || [ -e /usr/local/sbin/ps5-sleep-check ]; then
+		say "Rest mode"
+		sudo sed -i 's/ S3_RESUME_ENABLED=1//' "$CMD"
+		sudo systemctl disable ps5-sleep-check.service 2>/dev/null
+		sudo rm -f /usr/local/sbin/ps5-sleep-check /etc/systemd/system/ps5-sleep-check.service \
+			/usr/lib/systemd/system-sleep/ps5-vt-refresh /run/systemd/sleep.conf.d/ps5-no-suspend.conf
+		echo "Rest mode off, its files removed."
 	fi
 	if [ -x /usr/local/sbin/ps5-fan-curve ] && ask "Also remove the quiet fan curve?" n; then
 		fetch quiet-fan.sh | sh -s -- --remove
 	fi
 	say "Updater"
 	remove_updater
-	echo "Note: system packages and Flatpak apps updated in step 7/7 cannot be undone."
+	echo "Note: system packages and Flatpak apps updated in step 8/8 cannot be undone."
 	echo; echo "Done. Restart to boot the previous kernel."
 	exit 0
 fi
@@ -266,7 +314,8 @@ T0=$(date +%s)
 # keep sudo alive through long steps
 ( while sleep 50; do sudo -n -v 2>/dev/null || exit 0; done ) &
 KEEP=$!
-trap 'kill $KEEP 2>/dev/null' EXIT
+PROG=
+trap 'kill $KEEP $PROG 2>/dev/null' EXIT
 mkdir -p "$HOME/.cache"
 echo "PS5 CachyOS update, $(date)" > "$LOG"
 echo
@@ -300,11 +349,86 @@ fixes_step() {
 		sudo cp "$CD" "$CD.bak-update" && sudo install -m 755 /tmp/ps5-color-depth.new "$CD" && echo "colour script updated"
 	fi
 	rm -f /tmp/ps5-color-depth.new
+	color_icon
 }
-if run Fixes fixes_step; then
-	if out Fixes | grep -q 'colour script updated'; then ok "Fixes" "colour script updated"; else ok "Fixes" "nothing to fix"; fi
+# "Color Mode" desktop icon: 4:4:4 or 4:2:2. Only for the PS5 Fat's HDMI chip. Added once: if you
+# delete the icon, it stays away.
+color_icon() {
+	{ sudo dmesg; sudo journalctl -k -b; } 2>/dev/null | grep -q 'HDMI IC Type \[FLAVA3\]' || return 0
+	# the icon's window needs kdialog, which some installs don't have
+	command -v kdialog >/dev/null || sudo pacman -S --needed --noconfirm kdialog </dev/null || echo "kdialog is missing: sudo pacman -Syu kdialog"
+	fetch files/ps5-color-switch > /tmp/ps5-color-switch.new || return 1
+	if ! cmp -s /tmp/ps5-color-switch.new /usr/local/bin/ps5-color-switch; then
+		first=1; [ ! -e /usr/local/bin/ps5-color-switch ] || first=0
+		if [ $first = 1 ]; then
+			desk=$(xdg-user-dir DESKTOP 2>/dev/null) || desk=$HOME/Desktop
+			fetch files/ps5-color-mode.desktop > /tmp/ps5-color-mode.new || return 1
+			mkdir -p "$desk" && install -m 755 /tmp/ps5-color-mode.new "$desk/ps5-color-mode.desktop" && echo "Color Mode icon added"
+			rm -f /tmp/ps5-color-mode.new
+		fi
+		sudo install -m 755 /tmp/ps5-color-switch.new /usr/local/bin/ps5-color-switch
+	fi
+	rm -f /tmp/ps5-color-switch.new
+}
+# Wi-Fi after a warm restart: the chip has lost its PCI addresses and locks up when udev loads the
+# driver before they are back. ps5-stage-firmware puts them back and then loads the driver, so
+# udev has to leave it alone. Only where that script is the known one and runs at every start.
+SF=/usr/local/sbin/ps5-stage-firmware
+WO=/etc/modprobe.d/ps5-wifi-order.conf
+wifi_step() {
+	{ [ -f "$SF" ] && grep -q '^modprobe moal' "$SF" && systemctl is-enabled -q ps5-stage-firmware.service; } ||
+		{ echo "no ps5-stage-firmware service"; return 0; }
+	command -v setpci >/dev/null || { echo "setpci (pciutils) is missing"; return 1; }
+	for f in ps5-stage-firmware ps5-wifi-order.conf; do fetch "files/$f" > "/tmp/$f.new" && [ -s "/tmp/$f.new" ] || return 1; done
+	sh -n /tmp/ps5-stage-firmware.new || return 1
+	w=
+	# the script first: with only the blacklist nothing would put the addresses back
+	if ! cmp -s /tmp/ps5-stage-firmware.new "$SF"; then
+		{ [ -f "$SF.bak-update" ] || sudo cp -p "$SF" "$SF.bak-update"; } && sudo install -m 755 /tmp/ps5-stage-firmware.new "$SF" || return 1
+		w=1
+	fi
+	if ! cmp -s /tmp/ps5-wifi-order.conf.new "$WO"; then
+		sudo install -m 644 /tmp/ps5-wifi-order.conf.new "$WO" || return 1
+		w=1
+	fi
+	rm -f /tmp/ps5-stage-firmware.new /tmp/ps5-wifi-order.conf.new
+	[ -z "$w" ] || echo "Wi-Fi start fixed"
+}
+# Precise timers. The kernel only uses high-resolution timers when it trusts the CPU's clock (TSC),
+# and the PS5 has no second clock to check it against, so without tsc=reliable every timer is
+# rounded to 1 ms. A tsc= option that's already there stays as it is.
+timer_step() {
+	[ -s "$CMD" ] || { echo "no $CMD"; return 0; }
+	if grep -qE '(^|[[:space:]])tsc=' "$CMD"; then echo "tsc= is already set"; return 0; fi
+	sudo cp "$CMD" "$CMD.bak-tsc" && sudo sed -i '1s/[[:space:]]*$/ tsc=reliable/' "$CMD" && sync &&
+		grep -q ' tsc=reliable$' "$CMD" && echo "precise timers turned on"
+}
+# NTSYNC: Wine and Proton use it for faster Windows games when /dev/ntsync is there. The kernel has
+# the module, but nothing loads it. A module file someone made themselves stays as it is.
+NT=/etc/modules-load.d/ntsync.conf
+ntsync_step() {
+	[ ! -e "$NT" ] || { echo "already set"; return 0; }
+	modinfo ntsync >/dev/null 2>&1 || { echo "this kernel has no ntsync module"; return 0; }
+	printf '# PS5-CachyOS updater\nntsync\n' | sudo tee "$NT" >/dev/null && sudo modprobe ntsync && echo "NTSYNC turned on"
+}
+FIXED= FIXBAD=
+run Fixes fixes_step || FIXBAD=Fixes
+out Fixes | grep -q 'colour script updated' && FIXED="colour script updated"
+run WiFi wifi_step || FIXBAD="$FIXBAD WiFi"
+out WiFi | grep -q 'Wi-Fi start fixed' && FIXED="${FIXED:+$FIXED, }Wi-Fi after a warm restart"
+# only when the kernel step was fine: it checks that this boot partition belongs to this system
+if [ "$KFAIL" = 0 ]; then
+	run Timers timer_step || FIXBAD="$FIXBAD Timers"
+	if out Timers | grep -q 'precise timers turned on'; then
+		FIXED="${FIXED:+$FIXED, }precise timers"; RESTART=1
+	fi
+fi
+run NTSYNC ntsync_step || FIXBAD="$FIXBAD NTSYNC"
+out NTSYNC | grep -q 'NTSYNC turned on' && FIXED="${FIXED:+$FIXED, }NTSYNC"
+if [ -n "$FIXBAD" ]; then
+	bad "Fixes" "failed"; for f in $FIXBAD; do why "$f"; done
 else
-	bad "Fixes" "failed"; why Fixes
+	ok "Fixes" "${FIXED:-nothing to fix}"
 fi
 
 # 3. Gaming Mode and Steam extras
@@ -349,7 +473,47 @@ else
 	fi
 fi
 
-# 5. Quiet fan curve (optional)
+# 5. Rest mode (experimental, optional). The kernel decides: it offers rest mode (mem_sleep
+#    "deep") only with S3_RESUME_ENABLED=1 on a system software version it has offsets for.
+#    Sleep stays hidden whenever rest mode isn't available (ps5-sleep-check), so nobody lands
+#    in suspend to idle, which is untested on the PS5.
+REST_FW="3.00-13.60"
+rest_files() {
+	for f in ps5-sleep-check ps5-sleep-check.service ps5-vt-refresh; do
+		fetch "files/$f" > "/tmp/$f.new" || return 1
+	done
+	sudo install -m 755 /tmp/ps5-sleep-check.new /usr/local/sbin/ps5-sleep-check &&
+	sudo install -m 644 /tmp/ps5-sleep-check.service.new /etc/systemd/system/ps5-sleep-check.service &&
+	sudo install -D -m 755 /tmp/ps5-vt-refresh.new /usr/lib/systemd/system-sleep/ps5-vt-refresh &&
+	sudo systemctl daemon-reload && sudo systemctl enable --now ps5-sleep-check.service || return 1
+	rm -f /tmp/ps5-sleep-check.new /tmp/ps5-sleep-check.service.new /tmp/ps5-vt-refresh.new
+}
+# a kernel with rest-mode support runs now, or was just installed (7.3.8-pc8fe5 and newer)
+if [ -e /sys/power/mem_sleep ] || { [ "$KFAIL" = 0 ] && out Kernel | grep -q '^Done: kernel'; }; then
+	run Rest rest_files || { bad "Rest mode" "couldn't install its files"; why Rest; }
+	if grep -q 'S3_RESUME_ENABLED=1' "$CMD" 2>/dev/null; then
+		fw=$(sudo dmesg 2>/dev/null | sed -n 's/.*no offsets\{0,1\} for system software \([0-9.]*\).*/\1/p' | tail -1)
+		if grep -qF "[deep]" /sys/power/mem_sleep 2>/dev/null; then
+			ok "Rest mode" "on: Sleep in the menu, wake with the power or PS button"
+		elif [ -n "$fw" ]; then
+			skip "Rest mode" "not supported on system software $fw (works on $REST_FW)"
+		else
+			ok "Rest mode" "on after a restart"; RESTART=1
+		fi
+	elif [ ! -f "$CMD" ]; then
+		skip "Rest mode" "$CMD not found"
+	elif ask "Turn on rest mode (experimental)? Sleep keeps your session; wake with the power or PS button. PS5 system software $REST_FW only" n; then
+		if sudo cp "$CMD" "$CMD.bak-rest" && sudo sed -i "1s/[[:space:]]*\$/ S3_RESUME_ENABLED=1/" "$CMD"; then
+			ok "Rest mode" "turned on (after a restart)"; RESTART=1
+		else
+			bad "Rest mode" "couldn't change $CMD"
+		fi
+	else
+		skip "Rest mode" "off (Sleep stays hidden)"
+	fi
+fi
+
+# 6. Quiet fan curve (optional)
 if [ -x /usr/local/sbin/ps5-fan-curve ]; then
 	ok "Quiet fan curve" "on"
 elif ask "Install the quieter fan curve? The console runs warmer in games." n; then
@@ -360,13 +524,17 @@ else
 	skip "Quiet fan curve" "aborted (kernel default curve)"
 fi
 
-# 6. Updater icon + daily check
+# 7. Updater icon + daily check
 if run Updater install_updater; then ok "Updater" "icon and daily check"; else bad "Updater" "failed"; why Updater; fi
 
-# 7. System packages and apps
+# 8. System packages and apps
 if ask "Update system packages and apps now? Takes a few minutes." y; then
 	busy "System packages" "updating (a few minutes)"
-	if run Packages sudo pacman -Syu --noconfirm --needed mangohud lib32-mangohud; then
+	PROG=
+	if [ -n "$CL" ]; then pkg_progress & PROG=$!; fi
+	run Packages sudo pacman -Syu --noconfirm --needed mangohud lib32-mangohud; rc=$?
+	[ -n "$PROG" ] && { kill "$PROG" 2>/dev/null; wait "$PROG" 2>/dev/null; }
+	if [ "$rc" = 0 ]; then
 		n=$(out Packages | sed -n 's/^Packages (\([0-9]*\)).*/\1/p' | head -1)
 		tot=$(pacman -Qq 2>/dev/null | grep -c .)
 		if [ -n "$n" ]; then ok "System packages" "$n updated ($tot installed)"; else ok "System packages" "up to date ($tot installed)"; fi
@@ -406,22 +574,48 @@ fi
 # kernels with ps5-linux-patches 730b80e+ run the fan themselves (hwmon ps5_fan); ps5fan would override that
 kfan()     { grep -qx ps5_fan /sys/class/hwmon/hwmon*/name 2>/dev/null; }
 has_boost() { systemctl is-enabled -q ps5boost 2>/dev/null; }
+# only the connections in use: an old, unused profile without it shouldn't bring the question back
 has_dns() {
 	n=0
-	for c in $(nmcli -t -f UUID,TYPE con show 2>/dev/null | grep -E ':(802-3-ethernet|802-11-wireless)$' | cut -d: -f1); do
+	for c in $(nmcli -t -f UUID,TYPE con show --active 2>/dev/null | grep -E ':(802-3-ethernet|802-11-wireless)$' | cut -d: -f1); do
 		nmcli -g ipv4.dns con show "$c" | grep -q '1\.1\.1\.1' || return 1
 		n=1
 	done
 	[ $n = 1 ]
 }
-has_xbox() { pacman -Q xone-dkms >/dev/null 2>&1; }
+KDE_APPS="kate kdeconnect ark gwenview okular"
+# an app counts as there when installed with pacman or as a Flatpak; KWrite counts as a text editor too
+have_app() {
+	pacman -Q "$1" >/dev/null 2>&1 && return 0
+	case $1 in
+	kate) pacman -Q kwrite >/dev/null 2>&1 || flatpak info org.kde.kate >/dev/null 2>&1 || flatpak info org.kde.kwrite >/dev/null 2>&1 ;;
+	*) flatpak info "org.kde.$1" >/dev/null 2>&1 ;;
+	esac
+}
+missing_apps() { m=; for a in $KDE_APPS; do have_app "$a" || m="$m $a"; done; echo $m; }
+app_names() { echo "$1" | sed 's/ /, /g; s/kate/Kate/; s/kdeconnect/KDE Connect/; s/ark/Ark/; s/gwenview/Gwenview/; s/okular/Okular/'; }
 has_hwcon() { [ -x /usr/local/bin/ps5-hwcon-gui ]; }
+# installed hwcon version (from its own source, no file of ours) and the newest release tag
+hwcon_have() { sed -n 's/^__version__ = "\(.*\)"/\1/p' /opt/ps5-hwcon-gui/src/ps5hwcon/__init__.py 2>/dev/null; }
+hwcon_latest() {
+	curl -fsS --max-time 10 https://api.github.com/repos/NotHavocc/ps5-hwcon-gui/releases/latest 2>/dev/null |
+		sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1
+}
+# HWCON_NEW = newer release tag when the installed app is older, else empty
+HWCON_NEW=
+if has_hwcon; then
+	hv=$(hwcon_have); ht=$(hwcon_latest)
+	if [ -n "$hv" ] && [ -n "$ht" ] && [ "${ht#v}" != "$hv" ] &&
+		[ "$(printf '%s\n%s\n' "$hv" "${ht#v}" | sort -V | tail -n 1)" = "${ht#v}" ]; then
+		HWCON_NEW=$ht
+	fi
+fi
 # ps5-linux-tools builds ps5_control with make + a C compiler; the image has neither.
 # This fork's image has ps5-boost: it builds ps5_control itself and leaves the fan to the image's curve.
 boost_step() {
 	if command -v ps5-boost >/dev/null; then sudo ps5-boost on; return; fi
-	{ command -v make >/dev/null && command -v cc >/dev/null; } ||
-		sudo pacman -S --needed --noconfirm make gcc || return 1
+	{ command -v make >/dev/null && command -v cc >/dev/null && command -v git >/dev/null; } ||
+		sudo pacman -S --needed --noconfirm make gcc git || return 1
 	d=$(mktemp -d) && git clone -q --depth 1 https://github.com/ps5-linux/ps5-linux-tools "$d/src" &&
 		(cd "$d/src" && sudo ./install.sh) || { rm -rf "$d"; return 1; }
 	rm -rf "$d"
@@ -442,26 +636,56 @@ dns_step() {
 		case "$type:$state" in ethernet:connected|wifi:connected) sudo nmcli device reapply "$dev" >/dev/null ;; esac
 	done
 }
-# headers first, so DKMS builds xone as soon as it's installed
-xbox_step() {
-	fetch update-kernel.sh | kernel_sh -s -- --headers &&
-		sudo pacman -S --needed --noconfirm gcc make dkms xone-dkms xone-dongle-firmware
-}
 # NotHavocc's PS5 Hardware Control (github.com/NotHavocc/ps5-hwcon-gui). --force: its CPU page
 # needs a kernel with a cpufreq driver; without one the rest of the app still works.
 hwcon_step() {
-	d=$(mktemp -d) && git clone -q --depth 1 https://github.com/NotHavocc/ps5-hwcon-gui "$d/src" &&
+	command -v git >/dev/null || sudo pacman -S --needed --noconfirm git || return 1
+	d=$(mktemp -d) && git -c advice.detachedHead=false clone -q --depth 1 ${HWCON_NEW:+--branch "$HWCON_NEW"} https://github.com/NotHavocc/ps5-hwcon-gui "$d/src" &&
 		(cd "$d/src" && bash ./install.sh --force) || { rm -rf "$d"; return 1; }
 	rm -rf "$d"
+}
+# bpfland (sched-ext) reads the kernel config from /proc/config.gz, so it's only offered on kernels
+# that have it.
+has_bpf() { systemctl is-enabled -q bpfland.service 2>/dev/null; }
+can_bpf() { [ -d /sys/kernel/sched_ext ] && [ -e /proc/config.gz ]; }
+bpf_step() {
+	sudo pacman -S --needed --noconfirm scx-scheds || return 1
+	sudo tee "$BPF" >/dev/null <<'PS5EOF' || return 1
+# PS5-CachyOS updater
+[Unit]
+Description=bpfland CPU scheduler (sched-ext)
+ConditionPathExists=/sys/kernel/sched_ext
+
+[Service]
+ExecStart=/usr/bin/scx_bpfland
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+PS5EOF
+	sudo systemctl daemon-reload && sudo systemctl enable --now bpfland.service || return 1
+	i=0
+	while [ $i -lt 10 ]; do
+		grep -qs '^bpfland' /sys/kernel/sched_ext/root/ops && { echo "bpfland is running"; return 0; }
+		sleep 1; i=$((i + 1))
+	done
+	sudo journalctl -u bpfland.service -b --no-pager -n 5
+	sudo systemctl disable --now bpfland.service
+	return 1
 }
 while :; do
 	menu=
 	keys=
 	has_boost || { menu="$menu\n    [b]  CPU boost (ps5boost)"; keys="$keys b"; }
 	has_dns   || { menu="$menu\n    [d]  Faster website loading (Cloudflare DNS 1.1.1.1)"; keys="$keys d"; }
-	has_xbox  || { menu="$menu\n    [x]  Xbox Wireless Adapter driver (USB dongle for Xbox controllers)"; keys="$keys x"; }
-	has_hwcon || { menu="$menu\n    [h]  PS5 Hardware Control app by NotHavocc (fan, temps, GPU, LED)"; keys="$keys h"; }
-	# "b, d or x" from the keys still on offer
+	if ! has_hwcon; then menu="$menu\n    [h]  PS5 Hardware Control app by NotHavocc (fan, temps, GPU, LED)"; keys="$keys h"
+	elif [ -n "$HWCON_NEW" ]; then menu="$menu\n    [h]  Update PS5 Hardware Control: $(hwcon_have) -> ${HWCON_NEW#v} (settings kept)"; keys="$keys h"; fi
+	if ! has_bpf && can_bpf; then menu="$menu\n    [s]  bpfland CPU scheduler: smoother when the CPU is fully loaded (155 MB)"; keys="$keys s"; fi
+	APPS=$(missing_apps)
+	[ -z "$APPS" ] || { menu="$menu\n    [k]  KDE apps: $(app_names "$APPS")"; keys="$keys k"; }
+	# "b, d or h" from the keys still on offer
 	keylist=$(echo $keys | sed 's/ /, /g; s/\(.*\), /\1 or /')
 	[ -n "$menu" ] || break
 	n=$(printf "$menu" | grep -c .)
@@ -476,16 +700,18 @@ while :; do
 	d|D)
 		busy "Cloudflare DNS" "setting"
 		if run DNS dns_step; then ok "Cloudflare DNS" "set on wired + Wi-Fi"; else bad "Cloudflare DNS" "failed"; why DNS; break; fi ;;
-	x|X)
-		busy "Xbox adapter" "installing headers and driver (2-5 min)"
-		if run Xbox xbox_step && dkms status xone 2>/dev/null | grep -q "$(uname -r).*installed"; then
-			ok "Xbox adapter" "driver installed: restart, then pair dongle and controller"; RESTART=1
-		else
-			bad "Xbox adapter" "failed"; why Xbox; break
-		fi ;;
 	h|H)
 		busy "PS5 Hardware Control" "downloading and installing (1-3 min)"
-		if run Hwcon hwcon_step; then ok "PS5 Hardware Control" "installed: app menu, PS5 Hardware Control"; else bad "PS5 Hardware Control" "failed"; why Hwcon; break; fi ;;
+		if run Hwcon hwcon_step; then
+			if [ -n "$HWCON_NEW" ]; then ok "PS5 Hardware Control" "updated to ${HWCON_NEW#v}: restart the app if it's open"; HWCON_NEW=
+			else ok "PS5 Hardware Control" "installed: app menu, PS5 Hardware Control"; fi
+		else bad "PS5 Hardware Control" "failed"; why Hwcon; break; fi ;;
+	s|S)
+		busy "bpfland" "installing"
+		if run Bpfland bpf_step; then ok "bpfland" "on"; else bad "bpfland" "failed, the normal scheduler stays"; why Bpfland; break; fi ;;
+	k|K)
+		busy "KDE apps" "installing (1-2 min)"
+		if run KDEapps sudo pacman -S --needed --noconfirm $APPS; then ok "KDE apps" "installed"; else bad "KDE apps" "failed"; why KDEapps; break; fi ;;
 	*) break ;;
 	esac
 done
@@ -502,4 +728,4 @@ else
 	printf '%s%sAll done.%s Everything is up to date.\n' "$BLD" "$GRN" "$OFF"
 fi
 printf '%sFinished in %s. Details: %s%s\n' "$DIM" "$took" "$LOG" "$OFF"
-{ echo; echo "Undo steps 1-6: curl -fsSL $R/update.sh | sh -s -- --rollback"; } >> "$LOG"
+{ echo; echo "Undo steps 1-7: curl -fsSL $R/update.sh | sh -s -- --rollback"; } >> "$LOG"

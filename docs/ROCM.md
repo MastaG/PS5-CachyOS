@@ -3,7 +3,7 @@
 > [!NOTE]
 > Copied from the linux-cachyos-bc250 repository (`bfb1d54b`), where the kernel patches, Mesa and PyTorch
 > packages for the BC-250 board's GPU are made. The PS5 has the same GPU family (GFX1013), and this
-> image ships those patches and that Mesa. **The tests it describes ran on a BC-250. The PS5 kernel has the same KFD patches (this repo's `patches/0008`-`0016`) and the PS5 image already sets `amdgpu.sched_policy=2`; `bc250-pytorch` comes from the `[bc250-cachyos]` repo the image has.**
+> image ships those patches and that Mesa. **The tests it describes ran on a BC-250. The PS5 kernel has the same KFD patches (this repo's `patches/0020`-`0028`) and the PS5 image already sets `amdgpu.sched_policy=2`; `bc250-pytorch` comes from the `[bc250-cachyos]` repo the image has.**
 
 On GFX1013 the normal gfx10 PASID TLB flush finds no VMID for a KFD process, so a compute TLB invalidation never happens: `hipFree` unmaps, `hipMalloc` reuses the address with a new physical page, and the GPU keeps reading through the old translation. Kernels then return wrong data with no error. This repository's kernels carry two ways around it, one for each KFD scheduling mode.
 
